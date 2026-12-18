@@ -167,7 +167,7 @@
       <div class="shrink-0 flex flex-col items-center">
         <div class="panel-solid rounded-2xl px-5 py-2 sm:px-7 sm:py-2.5 text-center">
           <div id="hud-mode-label" class="text-[9px] font-semibold tracking-[0.14em] text-amber-300 uppercase">챔피언 결정전</div>
-          <div id="timer-display" class="font-display text-2xl sm:text-3xl leading-none text-white tabular-nums mt-0.5">20.0</div>
+          <div class="foot-lock-note">발 고정 · 이탈 시 실격</div><div id="timer-display" class="font-display text-2xl sm:text-3xl leading-none text-white tabular-nums mt-0.5">20.0</div>
         </div>
         <div class="flex items-center gap-2 mt-2.5 pointer-events-auto">
           <button id="btn-cam" class="panel-solid hover:bg-white/15 text-[10px] px-2 py-0.5 rounded-full text-slate-200">시점: 관찰자</button>
@@ -319,10 +319,14 @@
       <main class="champ-grid">
         <section class="match-hero" aria-label="챔피언 결정전 대진">
           <div class="hero-image"></div><div class="hero-tone"></div>
-          <div class="hero-top"><span class="main-event"><i></i> MAIN EVENT</span><span class="hero-league">TFC / TITLE FIGHT</span></div>
-          <div class="hero-title"><p>WORLD TITLE</p><h1>CHAMPION<br>SHIP.</h1><div class="hero-korean">타이어 파이트 챔피언 결정전</div></div>
-          <div class="fight-portraits"><img id="hero-red" src="assets/03_선수_프로필/볼칸_프로필.webp" alt="레드 코너 선수"><span class="hero-versus">VS</span><img id="hero-blue" src="assets/03_선수_프로필/태풍_프로필.webp" alt="블루 코너 선수"></div>
-          <div class="fight-matchup"><div><small>RED CORNER</small><strong id="hero-red-name">볼칸</strong></div><div class="title-belt"><svg viewBox="0 0 100 50" width="78" height="39" aria-hidden="true"><path d="M2 8h96v34H2z" fill="#171717" stroke="#8b6730"/><path d="M31 6 69 6 83 25 69 44 31 44 17 25Z" fill="#bc944e" stroke="#ebce89" stroke-width="2"/><path d="M35 13h30l9 12-9 12H35l-9-12z" stroke="#7e5e2b" fill="none" stroke-width="2"/><text x="50" y="29" fill="#241910" font-size="12" font-weight="900" text-anchor="middle" font-family="Arial">TFC</text></svg></div><div><small>BLUE CORNER</small><strong id="hero-blue-name">태풍</strong></div></div>
+          <div class="hero-top"><span class="main-event">MAIN EVENT</span><span class="hero-league">TFC CHAMPIONSHIP</span></div>
+          <div class="hero-title"><h1>ONE TIRE. <span>ONE TITLE.</span></h1><div class="hero-korean">한 타이어, 단 한 명의 챔피언.</div></div>
+          <div class="rule-band"><span class="rule-icon"><span></span></span><div><strong>한 발은 반드시 타이어 안에.</strong><p>발을 빼는 순간 실격. 그 자리에서 승부를 끝내라.</p></div></div>
+          <div class="fight-matchup">
+            <div class="match-red"><img id="hero-red" src="assets/03_선수_프로필/볼칸_프로필.webp" alt=""><div><small>RED CORNER</small><strong id="hero-red-name">볼칸</strong></div></div>
+            <span class="match-vs">VS</span>
+            <div class="match-blue"><div><small>BLUE CORNER</small><strong id="hero-blue-name">태풍</strong></div><img id="hero-blue" src="assets/03_선수_프로필/태풍_프로필.webp" alt=""></div>
+          </div>
         </section>
         <section class="fight-setup">
           <div class="setup-title"><div><p class="section-kicker">MATCH SETUP</p><h2>타이틀 매치 준비</h2></div><span class="round-tag">20초 · 1 라운드 <span id="render-mode-label"></span></span></div>
@@ -342,8 +346,7 @@
           <div class="roster-heading"><h3>파이터 선택</h3><span id="pick-instruction">P1 파이터를 선택하세요</span></div>
           <div id="roster-grid" class="roster-grid"></div>
           <div id="selected-stat-summary" class="fighter-stats"></div>
-          <button id="btn-start" class="cta-start champ-start"><span>챔피언 결정전 시작</span><span>FIGHT</span></button>
-          <div class="key-hint"><b>Q W E R</b> 공격 <b>F</b> 바디 <b>SPACE</b> 패링 <b>방향키</b> 회피</div>
+          <div class="fight-actions"><button id="btn-start" class="cta-start tire-fight-button" aria-label="챔피언 결정전 시작"><span>FIGHT</span></button><div class="key-hint"><span><b>Q W E R</b> 공격</span><span><b>F</b> 바디</span><span><b>SPACE</b> 패링</span><span><b>방향키</b> 회피</span></div></div>
         </section>
       </main>
       <div class="champ-footer"><span>TIRE FIGHT CHAMPIONSHIP</span><span>타이어 복싱을 기반으로 한 가상의 프로 격투 리그</span></div>
@@ -526,7 +529,7 @@
     </div>
   </div>
 
-<script src="arena-3d.js"></script>
+<script src="foot-anchors.js"></script>
 <script src="game-1.js"></script>
 </body>
 </html>

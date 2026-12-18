@@ -126,3 +126,66 @@ body>footer .text-cyan-300{color:#a1c6f5!important}
 .fight-portraits img{display:block}
 
 @media(min-width:901px){.fight-portraits img{height:59%}.hero-title h1{font-size:clamp(62px,5.7vw,104px)}}
+
+/* V3 — show the one-tire rule as the primary story, not a generic fight poster. */
+.match-hero {background:#101012;min-height:600px}
+.hero-image{background-image:url('assets/arena/tire-title-match.webp');background-position:center 55%;background-size:cover;filter:brightness(.96)}
+.hero-tone{background:linear-gradient(180deg,rgba(10,10,10,.9) 0%,rgba(10,10,10,.55) 15%,rgba(10,10,10,0) 38%,rgba(10,10,10,0) 66%,rgba(10,10,10,.6) 91%,#0a0a0a 100%)}
+.hero-title{top:85px;left:30px;z-index:2}
+.hero-title h1{font-size:clamp(50px,5.2vw,88px);letter-spacing:-.065em;line-height:.88;font-style:italic;transform:skew(-4deg);color:#fff;text-shadow:0 2px 18px #0004}
+.hero-korean{font-size:16px;margin-top:14px;color:#f0eee9}
+.hero-top{padding:22px 28px 0}
+.main-event{background:var(--red);padding:8px 13px}
+.rule-band{position:absolute;left:0;right:0;bottom:80px;display:flex;align-items:center;gap:14px;padding:13px 23px; background:#151515e8;border-top:1px solid #ffffff35;z-index:3}
+.rule-icon{width:43px;height:43px;border-radius:50%;border:8px solid #b9b6b3;box-shadow:inset 0 0 0 2px #4f4d4b;flex-shrink:0;display:grid;place-items:center;transform:scaleY(.8)}
+.rule-icon>span{width:12px;height:18px;background:#ce2435;border-radius:10px 10px 6px 6px;transform:rotate(22deg)}
+.rule-band strong{font-size:17px;font-weight:850;color:#f7f6f3}
+.rule-band p{font-size:13px;color:#d1cdc8;margin-top:3px}
+.fight-matchup{height:80px;padding:0 20px;border-top:3px solid #bc944e;gap:8px;background:#111111}
+.fight-matchup>div:not(.title-belt){display:flex;align-items:center;gap:10px}
+.fight-matchup>div:last-child{justify-content:flex-end}
+.fight-matchup img{width:51px;height:60px;object-fit:cover;object-position:center top;background:linear-gradient(#3d3b38,#141414);border-bottom:2px solid #cf2435}
+.fight-matchup .match-blue img{transform:scaleX(-1);border-color:#417acc}
+.fight-matchup strong{font-size:25px;display:block}
+.fight-matchup small{font-size:10px;display:block}
+.match-vs{font-weight:900;font-style:italic;font-size:21px;color:#c9a570}
+.fight-actions{display:flex;align-items:center;gap:22px;justify-content:center;flex-direction:row}
+.tire-fight-button{
+  width:128px;height:88px;flex:0 0 128px;position:relative;isolation:isolate;border:0;
+  background:transparent!important;display:grid;place-items:center;cursor:pointer;
+  color:#fff;transition:transform .2s ease,filter .2s ease;filter:drop-shadow(0 6px 7px #17171730);padding:0;
+}
+.tire-fight-button::before{
+  content:"";position:absolute;inset:0;border-radius:50%;z-index:-2;
+  background:repeating-conic-gradient(from 9deg,#272727 0deg 13deg,#121212 13deg 20deg);
+  box-shadow:inset 0 0 0 2px #171717,inset 0 0 0 6px #414141,0 5px 0 #0d0d0d;
+}
+.tire-fight-button::after{
+  content:"";position:absolute;inset:12px 17px;border-radius:50%;z-index:-1;
+  background:radial-gradient(ellipse at 50% 38%,#d62b3d 0%,#be192c 72%);border:2px solid #0b0b0b;
+  box-shadow:0 0 0 3px #303030,inset 0 0 0 2px #db4050,inset 0 2px 7px #630e1b66;
+}
+.tire-fight-button span{color:white;font:italic 950 23px/1 Arial,sans-serif;letter-spacing:-.055em;transform:translateY(-1px);text-shadow:0 1px 2px #700a15}
+.tire-fight-button:hover{transform:translateY(-4px) scale(1.035);filter:drop-shadow(0 10px 10px #a923363a);background:transparent!important}
+.tire-fight-button:active{transform:translateY(2px) scale(.97)}
+.fight-actions .key-hint{max-width:280px;line-height:1.5}
+.foot-lock-note{font-weight:600!important;font-size:11px!important;color:#eae8e5!important;margin-top:4px;letter-spacing:0}
+@media(min-width:901px) and (max-height:800px){.match-hero{height:640px}.fight-setup{gap:10px}}
+@media(max-width:900px){.match-hero{height:660px}.hero-title h1{font-size:clamp(55px,9.5vw,92px)}}
+@media(max-width:540px){.match-hero{height:480px;min-height:480px}.hero-title{left:17px;top:65px}.hero-title h1{font-size:clamp(42px,11vw,64px)}.hero-korean{font-size:13px;margin-top:8px}.hero-top{padding:12px 14px 0}.rule-band{bottom:65px;padding:10px 13px;gap:9px}.rule-band strong{font-size:13px}.rule-band p{font-size:10px}.rule-icon{width:31px;height:31px;border-width:6px}.rule-icon>span{height:12px;width:8px}.fight-matchup{height:65px;padding:0 12px}.fight-matchup img{height:47px;width:39px}.fight-matchup strong{font-size:18px}.fight-matchup small{font-size:8px}.fight-actions{gap:16px}.tire-fight-button{width:116px;height:78px;flex-basis:116px}.tire-fight-button span{font-size:20px}.foot-lock-note{font-size:9px!important}}
+/* The promotional photograph has its own complete frame, so the feet and tire cannot be cropped by the rule strip. */
+.match-hero{background:#111113}
+.hero-image{top:139px;bottom:157px;background-image:url('assets/arena/tire-title-match.webp');background-size:auto 100%;background-position:center center;background-repeat:no-repeat;background-color:#19191b;filter:none;overflow:hidden}
+.hero-image::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#111113 0%,transparent 12%,transparent 88%,#111113 100%);pointer-events:none}
+.hero-tone{top:0;bottom:auto;height:139px;background:linear-gradient(180deg,#111113,#111113);z-index:-1}
+.hero-title{top:62px;left:28px;right:20px}
+.hero-title h1{font-size:clamp(27px,3.33vw,51px)!important;line-height:1;letter-spacing:-.065em;white-space:nowrap}
+.hero-title h1 span{color:#d1a862}
+.hero-korean{margin-top:8px;font-size:14px}
+.rule-band{background:#171719;min-height:77px;height:77px;padding:10px 23px}
+.rule-band strong{font-size:17px}
+.fight-matchup .match-red img,.fight-matchup .match-blue img{object-position:center 8%}
+@media(max-width:900px){.hero-title h1{font-size:clamp(32px,5.9vw,54px)!important}}
+@media(max-width:540px){.hero-image{top:105px;bottom:125px;background-size:auto 100%}.hero-tone{height:105px}.hero-title{top:49px;left:15px;right:10px}.hero-title h1{font-size:clamp(24px,6.1vw,33px)!important}.hero-korean{font-size:11px;margin-top:4px}.rule-band{height:60px;min-height:60px;bottom:65px;padding:8px 10px}.rule-band strong{font-size:12px}.rule-band p{font-size:10px}}
+
+.fight-actions .key-hint>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
