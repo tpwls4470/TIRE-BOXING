@@ -62,6 +62,7 @@
     },
     stopBGM() {
       if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; }
+      if(this.musicBus){const b=this.musicBus,c=this.musicComp,t=this.ctx.currentTime;b.gain.setTargetAtTime(0,t,.025);setTimeout(()=>{b.disconnect();c.disconnect();},180);this.musicBus=null;this.musicComp=null;}
       this.bgmMode = 'none';
     },
     setBGM(targetMode) {
@@ -70,74 +71,39 @@
       this.stopBGM();
       this.bgmMode = targetMode;
       this.bgmStep = 0;
-      if (targetMode === 'menu') {
-        // Atmospheric UFC walkout / arena tension groove (~86 BPM, eighth note steps)
-        const roots = [73.42, 73.42, 65.41, 58.27]; // D2, D2, C2, Bb1
-        this.bgmTimer = setInterval(() => {
-          if (this.muted || !this.ctx || this.bgmMode !== 'menu') return;
-          const t = this.ctx.currentTime, s = this.bgmStep++ % 16;
-          const bar = Math.floor((this.bgmStep - 1) / 16) % roots.length;
-          const root = roots[bar];
-          // Deep slow heartbeat kick on 0 and 8
-          if (s === 0 || s === 8) {
-            const k = this.ctx.createOscillator(), kg = this.ctx.createGain();
-            k.type = 'sine'; k.frequency.setValueAtTime(92, t); k.frequency.exponentialRampToValueAtTime(34, t + 0.24);
-            kg.gain.setValueAtTime(0.34, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
-            k.connect(kg).connect(this.ctx.destination); k.start(t); k.stop(t + 0.32);
-          }
-          // Warm dark atmospheric synth pad swell on beat 0
-          if (s === 0) {
-            [root * 2, root * 3].forEach(freq => {
-              const p = this.ctx.createOscillator(), flt = this.ctx.createBiquadFilter(), pg = this.ctx.createGain();
-              p.type = 'sawtooth'; p.frequency.setValueAtTime(freq, t);
-              flt.type = 'lowpass'; flt.frequency.setValueAtTime(340, t);
-              pg.gain.setValueAtTime(0.001, t); pg.gain.linearRampToValueAtTime(0.095, t + 0.38); pg.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
-              p.connect(flt).connect(pg).connect(this.ctx.destination); p.start(t); p.stop(t + 2.7);
-            });
-          }
-          // Subtle moody hi-hat tick
-          if (s % 4 === 2 && this.shortNoise) {
-            const h = this.ctx.createBufferSource(); h.buffer = this.shortNoise;
-            const hf = this.ctx.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = 5200;
-            const hg = this.ctx.createGain(); hg.gain.setValueAtTime(0.075, t); hg.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
-            h.connect(hf).connect(hg).connect(this.ctx.destination); h.start(t); h.stop(t + 0.06);
-          }
-        }, 345);
-      } else if (targetMode === 'game') {
-        // Driving energetic UFC fight rhythm (~126 BPM, sixteenth/eighth pulse)
-        const bassSeq = [73.42, 73.42, 87.31, 73.42, 65.41, 65.41, 58.27, 65.41];
-        this.bgmTimer = setInterval(() => {
-          if (this.muted || !this.ctx || this.bgmMode !== 'game') return;
-          const t = this.ctx.currentTime, s = this.bgmStep++ % 8;
-          // Punchy kick on 0, 2, 4, 6
-          if (s % 2 === 0) {
-            const k = this.ctx.createOscillator(), kg = this.ctx.createGain();
-            k.type = 'sine'; k.frequency.setValueAtTime(120, t); k.frequency.exponentialRampToValueAtTime(36, t + 0.14);
-            kg.gain.setValueAtTime(0.38, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-            k.connect(kg).connect(this.ctx.destination); k.start(t); k.stop(t + 0.19);
-          }
-          // Crisp tight snare/clap on 2 & 6
-          if ((s === 2 || s === 6) && this.shortNoise) {
-            const n = this.ctx.createBufferSource(); n.buffer = this.shortNoise;
-            const nf = this.ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1800; nf.Q.value = 0.9;
-            const ng = this.ctx.createGain(); ng.gain.setValueAtTime(0.22, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.10);
-            n.connect(nf).connect(ng).connect(this.ctx.destination); n.start(t); n.stop(t + 0.10);
-          }
-          // Driving muted low bass groove
-          const b = this.ctx.createOscillator(), bf = this.ctx.createBiquadFilter(), bg = this.ctx.createGain();
-          b.type = 'sawtooth'; b.frequency.setValueAtTime(bassSeq[s], t);
-          bf.type = 'lowpass'; bf.frequency.value = s % 2 === 1 ? 520 : 280;
-          bg.gain.setValueAtTime(0.22, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
-          b.connect(bf).connect(bg).connect(this.ctx.destination); b.start(t); b.stop(t + 0.21);
-          // Energetic hi-hat on off-beats
-          if (s % 2 === 1 && this.shortNoise) {
-            const h = this.ctx.createBufferSource(); h.buffer = this.shortNoise;
-            const hf = this.ctx.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = 6000;
-            const hg = this.ctx.createGain(); hg.gain.setValueAtTime(0.10, t); hg.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-            h.connect(hf).connect(hg).connect(this.ctx.destination); h.start(t); h.stop(t + 0.05);
-          }
-        }, 238);
-      }
+      // Original sports-broadcast theme: syncopated live-kit-inspired beat, distorted bass and brass-like riff.
+      const game=targetMode==='game', bpm=game?132:104, step=60/bpm/4;
+      const ctx=this.ctx, out=ctx.createGain(), comp=ctx.createDynamicsCompressor();
+      out.gain.value=game?.36:.43;comp.threshold.value=-19;comp.ratio.value=3;out.connect(comp).connect(ctx.destination);
+      this.musicBus=out;this.musicComp=comp;
+      const tone=(freq,dur,vol,type,cut,t,slide=0)=>{
+        const o=ctx.createOscillator(), f=ctx.createBiquadFilter(), g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);
+        if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+Math.min(.08,dur*.8));
+        f.type='lowpass';f.frequency.setValueAtTime(cut,t);f.frequency.exponentialRampToValueAtTime(Math.max(90,cut*.43),t+dur);
+        g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol,t+.009);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+        o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+dur+.012);
+      };
+      const noise=(filter,freq,dur,vol,t)=>{
+        const src=ctx.createBufferSource(), f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=this.shortNoise;f.type=filter;f.frequency.value=freq;
+        g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+        src.connect(f).connect(g).connect(out);src.start(t);src.stop(t+dur);
+      };
+      const roots=[55,55,65.406,49], riff=[0,0,7,0,3,0,10,7], note=(base,n)=>base*2**(n/12);
+      const schedule=()=>{
+        if(this.muted||this.bgmMode!==targetMode)return;
+        const i=this.bgmStep++,s=i%16,bar=Math.floor(i/16)%8,root=roots[Math.floor(bar/2)];
+        const t=ctx.currentTime+.008, kick=game?[0,3,6,8,11,14]:[0,6,8,11];
+        if(kick.includes(s)){tone(125,.18,.80,'sine',500,t,37);noise('lowpass',800,.034,.13,t);}
+        if(s===4||s===12){noise('bandpass',1900,.145,.43,t);tone(196,.11,.24,'triangle',700,t,110);}
+        if(s%2===0||game&&s%4===3)noise('highpass',7400,s===14?.10:.038,s%4===2?.12:.06,t);
+        if([0,3,6,8,10,14].includes(s)){const n=riff[(bar*3+s)%riff.length];tone(note(root,n),step*(s===0?3:1.7),.48,'sawtooth',420,t);tone(note(root,n)*.5,step*1.8,.28,'sine',160,t);}
+        if((game?[0,6,10,14]:[0,7,12]).includes(s)){
+          const lead=note(root*4,[0,3,7,10,7,3,5,0][(bar+s/2|0)%8]);
+          tone(lead,step*2.6,.20,'sawtooth',1550,t);tone(lead*1.5,step*1.6,.07,'triangle',1300,t);
+        }
+        if(bar%4===3&&s>=13)noise('bandpass',2400,.09,.12+(s-13)*.06,t);
+      };
+      schedule();this.bgmTimer=setInterval(schedule,step*1000);
     },
     syncBGM() {
       if (this.muted || !this.ctx) { this.stopBGM(); return; }
@@ -326,14 +292,14 @@
   scene.background = new THREE.Color(0x232329);
   scene.fog = new THREE.FogExp2(0x232329, 0.025);
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 65);
+  const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 75);
   const camModes = [
-    { name: '관찰자',  pos: new THREE.Vector3(0, 1.52, 4.25), target: new THREE.Vector3(0, 0.87, 0) },
-    { name: '로우앵글', pos: new THREE.Vector3(0, 1.06, 3.75), target: new THREE.Vector3(0, 1.06, 0) },
-    { name: '클로즈업', pos: new THREE.Vector3(0, 1.37, 3.35), target: new THREE.Vector3(0, 1.08, 0) },
-    { name: '하이뷰',  pos: new THREE.Vector3(0, 2.45, 4.25), target: new THREE.Vector3(0, 0.85, 0) },
+    { name: '관찰자',  pos: new THREE.Vector3(0, 1.40, 4.35), target: new THREE.Vector3(0, 1.00, 0) },
+    { name: '로우앵글', pos: new THREE.Vector3(0, 1.14, 4.33), target: new THREE.Vector3(0, 1.00, 0) },
+    { name: '클로즈업', pos: new THREE.Vector3(0, 1.34, 3.95), target: new THREE.Vector3(0, 1.00, 0) },
+    { name: '하이뷰',  pos: new THREE.Vector3(0, 1.68, 4.62), target: new THREE.Vector3(0, 1.00, 0) },
   ];
-  const CEREMONY_CAM = { pos: new THREE.Vector3(0, 1.60, 4.10), target: new THREE.Vector3(0, 1.05, -0.30) };
+  const CEREMONY_CAM = { pos: new THREE.Vector3(0, 1.40, 4.35), target: new THREE.Vector3(0, 1.02, -0.20) };
   let camIndex = 0;
   const curCamPos = camModes[0].pos.clone(), curCamTarget = camModes[0].target.clone();
   camera.position.copy(curCamPos); camera.lookAt(curCamTarget);
@@ -374,16 +340,16 @@
   const arenaMat = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.7, 0.25, 8), new THREE.MeshBasicMaterial({color:0xc4c3bd,toneMapped:false}));
   arenaMat.position.y=-.125;arenaMat.rotation.y=Math.PI/8;scene.add(arenaMat);
   const matTop=new THREE.Mesh(new THREE.CircleGeometry(5.5,8,Math.PI/8),new THREE.MeshBasicMaterial({map:makeOctagonMatTex(),toneMapped:false}));matTop.rotation.x=-Math.PI/2;matTop.position.y=.002;scene.add(matTop);
-  const crowdTexture = new THREE.TextureLoader().load('assets/arena/championship-crowd.webp');
-  crowdTexture.encoding = THREE.sRGBEncoding; crowdTexture.wrapS=THREE.RepeatWrapping;crowdTexture.repeat.set(2,1);
-  const crowdWall = new THREE.Mesh(new THREE.CylinderGeometry(12,12,7.5,36,1,true,Math.PI*.40,Math.PI*1.20),
-    new THREE.MeshBasicMaterial({map:crowdTexture, side:THREE.BackSide, color:0xffffff,toneMapped:false}));
-  crowdWall.position.y=3.35;scene.add(crowdWall);
+  const crowdTexture = new THREE.TextureLoader().load('assets/arena/distant-stands.webp');
+  crowdTexture.encoding = THREE.sRGBEncoding; crowdTexture.wrapS=THREE.RepeatWrapping;crowdTexture.repeat.set(3,1);
+  const crowdWall = new THREE.Mesh(new THREE.CylinderGeometry(19,19,8.8,40,1,true,Math.PI*.40,Math.PI*1.20),
+    new THREE.MeshBasicMaterial({map:crowdTexture, side:THREE.BackSide, color:0xc8c8ca,toneMapped:false}));
+  crowdWall.position.y=3.75;scene.add(crowdWall);
   // Photographic stands: no low-poly spectator silhouettes.
   // Stadium ring-side infrastructure: rail, LED fascia and suspended light bar.
   const railMat=new THREE.MeshStandardMaterial({color:0x242529,roughness:.48,metalness:.5});
   for(let i=0;i<5;i++){
-    const rail=new THREE.Mesh(new THREE.TorusGeometry(5.9+i*.80,.045,5,52,Math.PI*1.1),railMat);
+    const rail=new THREE.Mesh(new THREE.TorusGeometry(7.6+i*1.26,.045,5,52,Math.PI*1.1),railMat);
     rail.rotation.x=Math.PI/2;rail.rotation.z=Math.PI*.02;rail.position.y=.66+i*.49;scene.add(rail);
   }
   const bannerCanvas=document.createElement('canvas');bannerCanvas.width=1024;bannerCanvas.height=96;
@@ -435,14 +401,14 @@
     }
     return poseTextures.get(src);
   }
-  function footInfo(charId,pose){const d=window.TIRE_FOOT_ANCHORS?.[charId];return d?.[pose]||d?.idle||[.70,.93,.75];}
+  function footInfo(charId,pose){const d=window.TIRE_FOOT_ANCHORS?.[charId];return d?.[pose]||d?.idle||[.70,.93,.75,.96,.85,.33,.56,.14];}
   const TIRE_CENTER_Z=.05, TIRE_INNER_RADIUS=.285;
   function createPhotoFighterRig(xPos,facing){
     // The simulation may lean/lunge around the stance. The rendered foot pivot never translates.
     const root=new THREE.Group();root.position.set(xPos,0,.14);addShadow(root,0,.68);scene.add(root);
     const anchor=new THREE.Group();anchor.position.set(-facing*.125,.012,TIRE_CENTER_Z);scene.add(anchor);
     const photoMat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.045,side:THREE.DoubleSide,toneMapped:false,depthWrite:true});
-    const plane=new THREE.Mesh(new THREE.PlaneGeometry(1,1),photoMat);anchor.add(plane);
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(1,1,1,16),photoMat);anchor.add(plane);
     const sprite=new THREE.Group(); // animation channels kept separate from the foot pivot
     const cue=()=>new THREE.Mesh(new THREE.RingGeometry(.18,.34,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0}));
     return {
@@ -455,7 +421,7 @@
         if(useWebGL){const tx=photoTexture(src[this.visualPose]);if(this.mat.map!==tx){this.mat.map=tx;this.mat.needsUpdate=true;}}
         const height=2.04*(this.charData.scale||1),width=height*f[2];
         this.plane.scale.set(this.facing*width,height,1);
-        this.plane.position.set(this.facing*(.5-f[0])*width,(f[1]-.5)*height,0);
+        this.plane.position.set(this.facing*(.5-f[0])*width,((f[3]||f[1])-.5)*height,0);
       },
       _hv:new THREE.Vector3(),_cv:new THREE.Vector3(),_bv:new THREE.Vector3(),_fv:new THREE.Vector3(),
       getHeadWorld(){return this._hv.set(this.root.position.x+facing*.06,this.root.position.y+1.52,.19);},
@@ -466,7 +432,7 @@
   }
   const refRoot=new THREE.Group();refRoot.position.set(0,0,-.85);addShadow(refRoot,0,.65);
   const refSprite=new THREE.Mesh(new THREE.PlaneGeometry(1.42,1.98),new THREE.MeshBasicMaterial({map:useWebGL?photoTexture(REF_SRC):null,transparent:true,alphaTest:.05,toneMapped:false,depthWrite:true}));
-  refSprite.position.y=.94;refRoot.add(refSprite);scene.add(refRoot);
+  refSprite.position.y=1.02;refRoot.add(refSprite);scene.add(refRoot);
   const refBeam=new THREE.Mesh(new THREE.ConeGeometry(.68,3.6,14,1,true),new THREE.MeshBasicMaterial({color:0xe5bc63,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));refBeam.position.y=1.9;refRoot.add(refBeam);
   const FIGHTER_X=.48;
   const p1Rig=createPhotoFighterRig(-FIGHTER_X,1),p2Rig=createPhotoFighterRig(FIGHTER_X,-1);
@@ -478,7 +444,7 @@
   }
   function drawCompatibility(ctx){
     const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
-    const crowd=getCompatImage('assets/arena/championship-crowd.webp');ctx.fillStyle='#252525';ctx.fillRect(0,0,w,h);
+    const crowd=getCompatImage('assets/arena/distant-stands.webp');ctx.fillStyle='#252525';ctx.fillRect(0,0,w,h);
     if(crowd.complete&&crowd.naturalWidth){const sc=Math.max(w/crowd.naturalWidth,h*.52/crowd.naturalHeight);ctx.save();ctx.beginPath();ctx.rect(0,0,w,h*.47);ctx.clip();ctx.drawImage(crowd,(w-crowd.naturalWidth*sc)/2,0,crowd.naturalWidth*sc,crowd.naturalHeight*sc);ctx.restore();}
     const fade=ctx.createLinearGradient(0,0,0,h*.65);fade.addColorStop(0,'#15151522');fade.addColorStop(1,'#14141455');ctx.fillStyle=fade;ctx.fillRect(0,0,w,h*.70);
     ctx.fillStyle='#bd2432';ctx.fillRect(0,h*.41,w,h*.058);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold italic '+Math.max(16,w*.018)+'px Arial';ctx.fillText('TIRE FIGHT CHAMPIONSHIP',w/2,h*.447);
@@ -486,7 +452,7 @@
     ctx.beginPath();ctx.moveTo(w*.08,y);ctx.lineTo(w*.92,y);ctx.lineTo(w,h*.71);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.lineTo(0,h*.71);ctx.closePath();const floor=ctx.createLinearGradient(0,y,0,h);floor.addColorStop(0,'#bdbbb6');floor.addColorStop(1,'#e7e5e0');ctx.fillStyle=floor;ctx.fill();
     ctx.strokeStyle='#918f89';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(w*.5,h*.72,w*.33,h*.16,0,0,Math.PI*2);ctx.stroke();
     ctx.fillStyle='#333';ctx.font='bold italic '+Math.max(16,w*.037)+'px Arial';ctx.fillText('TIRE FIGHT',w*.5,h*.88);
-    const cy=h*(camIndex===3?.705:.755),rad=Math.min(w*.115,h*.145);
+    const cy=h*(camIndex===3?.735:.755),rad=Math.min(w*.115,h*.145);
     ctx.beginPath();ctx.ellipse(w*.5,cy+5,rad,rad*.33,0,0,Math.PI*2);ctx.strokeStyle='#121212';ctx.lineWidth=rad*.25;ctx.stroke();
     ctx.beginPath();ctx.ellipse(w*.5,cy-4,rad,rad*.33,0,0,Math.PI*2);ctx.strokeStyle='#2e2e2e';ctx.lineWidth=rad*.20;ctx.stroke();
     ctx.lineWidth=rad*.025;ctx.strokeStyle='#c92736';ctx.beginPath();ctx.ellipse(w*.5,cy-5,rad,rad*.33,0,Math.PI*.53,Math.PI*1.46);ctx.stroke();ctx.strokeStyle='#2365b5';ctx.beginPath();ctx.ellipse(w*.5,cy-5,rad,rad*.33,0,-Math.PI*.47,Math.PI*.46);ctx.stroke();
@@ -499,8 +465,7 @@
       if(!im.complete||!im.naturalWidth)return;
       const ih=size*(f.stats.scale||1),iw=ih*im.naturalWidth/im.naturalHeight;
       ctx.save();ctx.translate(ix,iy);ctx.scale(r.facing,1);
-      ctx.rotate(-r.facing*r.sprite.rotation.z*.18);
-      ctx.drawImage(im,-foot[0]*iw,-foot[1]*ih,iw,ih);ctx.restore();
+      ctx.drawImage(im,-foot[0]*iw,-(foot[3]||foot[1])*ih,iw,ih);ctx.restore();
       if(f.celebrate){ctx.fillStyle='#b98b3e';ctx.fillRect(ix-r.facing*size*.14-size*.065,iy-size*.45,size*.13,size*.045);ctx.fillStyle='#171717';ctx.font='bold '+Math.max(11,size*.027)+'px Arial';ctx.fillText('TFC',ix-r.facing*size*.14,iy-size*.416);}
     }
     renderFighter(p1);renderFighter(p2);
@@ -819,36 +784,41 @@
       triggerJuice(_contactV, false, false, true); AudioFX.parry(); showCallout(_contactV, '패링! +1', '#38bdf8', '2.85rem'); return;
     }
 
-    const activeDodge = def.weaveActive ? 'weave' : (def.dodge || def.dodgeHold);
+    const activeDodge = def.attack || def.hurtFaceTimer>0 || def.stunTimer>.05 ? null :
+      (def.weaveActive && def.weaveProg>.12 && def.weaveProg<.88 ? 'weave' : (def.dodge || def.dodgeHold));
     let dmg = mv.dmg * att.dmgMult, pts = mv.score, isCounter = false;
     if (att.parryWindowBuff > 0) { dmg *= 1.55; pts += 2; isCounter = true; att.parryWindowBuff = 0; }
     if (activeDodge === 'duck') {
       if (mv.type === 'straight') { def.dodges++; showCallout(headPos, '더킹 회피!', '#38bdf8', '2.35rem'); AudioFX.dodge(); return; }
       if (mv.type === 'upper') { dmg *= 1.45; pts += 2; isCounter = true; } else if (mv.type === 'body') { dmg *= 1.18; isCounter = true; }
     } else if (activeDodge === 'weave') {
-      if (mv.type === 'straight' && Math.random() < 0.9) { def.dodges++; showCallout(headPos, 'U자 위빙 회피!', '#38bdf8', '2.35rem'); AudioFX.dodge(); return; }
+      if (mv.type === 'straight') { def.dodges++; showCallout(headPos, 'U자 위빙 회피!', '#38bdf8', '2.35rem'); AudioFX.dodge(); return; }
       if (mv.type === 'hook') { dmg *= 1.32; pts += 1; isCounter = true; }
     } else if (activeDodge === 'roll') {
       if (mv.level === 'high') { dmg *= 0.24; pts = 0; def.dodges++; def.hp = Math.max(0, def.hp - dmg); def.recoilAmt = 0.28; showCallout(headPos, '숄더롤 방어!', '#a5f3fc', '2.2rem'); AudioFX.block(); return; }
       if (mv.type === 'body') { dmg *= 1.25; isCounter = true; }
     }
 
-    // Physical fist-to-target contact verification (must actually reach face / chin / abdomen!)
-    const dx = Math.abs(fistPos.x - targetPos.x);
-    const dy = Math.abs(fistPos.y - targetPos.y);
-    const reachX = mv.type === 'hook' ? 0.34 : (mv.type === 'upper' ? 0.28 : 0.30);
-    const reachY = mv.type === 'body' ? 0.16 : (mv.type === 'upper' ? 0.18 : 0.18);
-    if (dx > reachX || dy > reachY) {
-      showCallout(fistPos, '헛스윙!', '#94a3b8', '1.85rem');
-      AudioFX.whoosh(560);
-      return;
+    // Both opponents are planted inside one tire. At impact, the glove sweeps into the
+    // opponent's normal target zone. A neutral stance cannot accidentally auto-dodge.
+    // Successful deliberate defenses above change the target or intercept the glove.
+    const normalTargetX=def.rig.baseX+def.rig.facing*(mv.type==='body'?.05:.07);
+    const normalTargetY=(mv.type==='body'?1.02:mv.type==='upper'?1.40:1.52)*(def.stats.scale||1);
+    const gloveX=normalTargetX,gloveY=normalTargetY;
+    const targetX=normalTargetX+(def.rig.root.position.x-def.rig.baseX);
+    const targetY=normalTargetY+def.rig.root.position.y;
+    const reachX=.28,reachY=mv.type==='body'?.24:.24;
+    // Only out-of-reach intentional movement can miss; hit recoil and attacking are not dodges.
+    if(activeDodge&&Math.hypot((targetX-gloveX)/reachX,(targetY-gloveY)/reachY)>1.0){
+      def.dodges++;showCallout(targetPos,'회피!', '#38bdf8','2.1rem');AudioFX.dodge();return;
     }
+    _contactV.copy(targetPos);
     const impactPos = _contactV;
     if (def.attack && !def.hitApplied) { dmg *= 1.35; pts += 1; isCounter = true; }
     att.score += pts; att.hits++; att.combo++; att.comboTimer = 1.65;
     def.hp = Math.max(0, def.hp - Math.round(dmg)); def.stunTimer = mv.heavy ? 0.34 : 0.20; def.recoilAmt = mv.heavy ? 1.2 : 0.78;
     def.hurtFaceTimer = mv.heavy ? 0.62 : 0.40; def.painFlash = 1.0; def.combo = 0;
-    if (mv.heavy && def.attack && def.atkTime < MOVES[def.attack].windup + 0.04) def.attack = null;
+    if(def.attack){def.attack=null;def.atkTime=0;def.hitApplied=false;}
 
     triggerJuice(impactPos, mv.heavy || mv.type === 'hook', isCounter || mv.type === 'hook', false);
     screenShake = Math.max(screenShake, isCounter ? 0.30 : mv.heavy ? 0.20 : 0.10);
@@ -1123,6 +1093,7 @@
       p2.dodgeHold = heldKeys.has('ArrowDown') ? 'duck' : (heldKeys.has('ArrowUp') ? 'roll' : null);
     }
   }
+  window.addEventListener('blur',()=>{heldKeys.clear();if(p1&&p2){p1.dodgeHold=null;p2.dodgeHold=null;p1.weaveActive=null;p2.weaveActive=null;}});
   const SOLO_ATK_MAP = { KeyQ:'jab', KeyW:'straight', KeyE:'hook', KeyR:'uppercut', KeyF:'body', Digit1:'jab', Digit2:'straight', Digit3:'hook', Digit4:'uppercut', Digit5:'body' };
   window.addEventListener('keydown', (e) => {
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
@@ -1202,9 +1173,29 @@
     r.photoPose(pose);
     const breath=Math.sin(animClock*4.1+(f.id==='p1'?0:1.4));
     // Keep the pivot exactly on the inside foot; lean and breathing affect only above the sole.
-    r.anchor.rotation.z=lerp(r.anchor.rotation.z,Math.max(-.09,Math.min(.09,r.sprite.rotation.z*.22)),dt*14);
-    const bodyScale=pose==='idle'?1+breath*.003:1;
-    r.anchor.scale.y=lerp(r.anchor.scale.y,bodyScale,dt*10);
+    r.anchor.rotation.z=0;r.anchor.scale.y=1;
+    const info=footInfo(f.charId,pose),height=r.plane.scale.y,width=Math.abs(r.plane.scale.x);
+    const positions=r.plane.geometry.attributes.position;
+    const opponent=f===p1?p2:p1;
+    let lean=(r.root.position.x-r.baseX)*.40+breath*.004;
+    let lift=pose==='idle'?breath*.004:0;
+    if(f.attack&&pose===f.attack){
+      const move=MOVES[f.attack],t=f.atkTime,wind=move.windup/f.speedMult,active=move.active/f.speedMult;
+      const envelope=t<wind?Math.max(0,(t/wind-.65)/.35):t<wind+active?1:Math.max(0,1-(t-wind-active)/(move.recover/f.speedMult));
+      const gloveX=r.anchor.position.x+r.facing*((info[4]||.85)-info[0])*width;
+      const gloveY=r.anchor.position.y+((info[3]||info[1])-(info[5]||.30))*height;
+      const rival=opponent.rig, target=move.type==='body'?rival.getBodyWorld():move.type==='upper'?rival.getChinWorld():rival.getHeadWorld();
+      lean=Math.max(-.32,Math.min(.32,target.x-gloveX))*envelope;
+      lift=Math.max(-.14,Math.min(.14,target.y-gloveY))*envelope;
+    }
+    // Smoothly warp the photo from knee to shoulder; both visible soles stay fixed and intact.
+    for(let i=0;i<positions.count;i++){
+      const row=Math.floor(i/2),baseY=.5-row/16,baseX=i%2===0?-.5:.5;
+      const above=Math.max(0,Math.min(1,(baseY+(info[3]||info[1])-.5-.22)/.72));
+      const w=above*above*(3-2*above);
+      positions.setXYZ(i,baseX+lean*w/(r.facing*width),baseY+lift*w/height,0);
+    }
+    positions.needsUpdate=true;
   }
   function insideTire(r){
     const p=r.anchor.position;return Math.hypot(p.x,p.z-TIRE_CENTER_Z)<TIRE_INNER_RADIUS && Math.abs(p.y-.012)<.055;

@@ -189,3 +189,14 @@ body>footer .text-cyan-300{color:#a1c6f5!important}
 @media(max-width:540px){.hero-image{top:105px;bottom:125px;background-size:auto 100%}.hero-tone{height:105px}.hero-title{top:49px;left:15px;right:10px}.hero-title h1{font-size:clamp(24px,6.1vw,33px)!important}.hero-korean{font-size:11px;margin-top:4px}.rule-band{height:60px;min-height:60px;bottom:65px;padding:8px 10px}.rule-band strong{font-size:12px}.rule-band p{font-size:10px}}
 
 .fight-actions .key-hint>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+
+/* Custom Korean fight wordmark — actual tire replaces each circular ㅇ. */
+.tire-wordmark{display:inline-flex;align-items:center;gap:.025em;white-space:nowrap;color:#171717;font-family:'Noto Sans KR','Arial',sans-serif;font-weight:950;font-size:clamp(26px,2.35vw,39px);line-height:1;letter-spacing:-.085em}
+.tire-wordmark>span:not(.tire-letter):not(.word-gap){display:inline-flex;align-items:center;height:1em}
+.tire-wordmark .word-gap{width:.19em}
+.tire-letter{display:inline-flex;align-items:center;justify-content:center;width:.91em;height:1em;gap:.04em}
+.tire-letter img{width:.59em;height:.59em;object-fit:contain;display:block;flex:none}
+.tire-letter .vowel{display:block;width:.125em;height:.82em;background:currentColor;position:relative;flex:none}
+.tire-letter .vowel.eo:before{content:"";position:absolute;top:44%;right:100%;width:.18em;height:.115em;background:currentColor}
+@media(max-width:900px){.tire-wordmark{font-size:30px}.brand{gap:12px}.brand>div{padding-left:12px}}
+@media(max-width:540px){.tire-wordmark{font-size:23px;gap:.015em}.brand{gap:0}.tire-wordmark .word-gap{width:.13em}}
