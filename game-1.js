@@ -168,7 +168,7 @@
       flt.frequency.setValueAtTime(3200, t); flt.frequency.exponentialRampToValueAtTime(750, t + 0.14);
       flt.Q.value = 1.9;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.50, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.50, t + 0.016); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
       src.connect(flt).connect(g).connect(this.ctx.destination); src.start(t); src.stop(t + 0.16);
     },
     parry() {
@@ -307,71 +307,55 @@
   };
 
   // ==================== BLAZING FAST 3D OCTAGON ARENA ====================
-  const canvas = document.getElementById('game-canvas');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false });
-  renderer.shadowMap.enabled = false;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-
+  let canvas = document.getElementById('game-canvas');
+  let renderer, useWebGL=true;
+  try {
+    renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,alpha:false,failIfMajorPerformanceCaveat:false});
+    renderer.shadowMap.enabled=false;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
+    renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+  } catch (error) {
+    useWebGL=false;
+    const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
+    const ctx=canvas.getContext('2d',{alpha:false});
+    renderer={setPixelRatio(){},setSize(w,h){const r=Math.min(1,1152/w,820/h);canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);},render(){drawCompatibility(ctx);}};
+    console.info('WebGL unavailable; enabling compatible 2D match rendering.');
+  }
+  const performanceLabel=document.getElementById('render-mode-label');
+  if(performanceLabel){performanceLabel.textContent=useWebGL?'3D 아레나':'2D 호환 모드';performanceLabel.title=useWebGL?'실시간 3D 렌더링':'이 브라우저가 WebGL을 지원하지 않아 이미지 기반 호환 모드로 실행합니다.';}
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x070a12);
-  scene.fog = new THREE.FogExp2(0x070a12, 0.025);
+  scene.background = new THREE.Color(0x232329);
+  scene.fog = new THREE.FogExp2(0x232329, 0.025);
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 65);
   const camModes = [
-    { name: '관찰자',  pos: new THREE.Vector3(0, 1.38, 3.65), target: new THREE.Vector3(0, 0.96, 0) },
-    { name: '로우앵글', pos: new THREE.Vector3(0, 0.92, 3.15), target: new THREE.Vector3(0, 1.06, 0) },
-    { name: '클로즈업', pos: new THREE.Vector3(0, 1.28, 2.75), target: new THREE.Vector3(0, 1.08, 0) },
-    { name: '하이뷰',  pos: new THREE.Vector3(0, 2.95, 3.30), target: new THREE.Vector3(0, 0.85, 0) },
+    { name: '관찰자',  pos: new THREE.Vector3(0, 1.58, 4.20), target: new THREE.Vector3(0, 0.87, 0) },
+    { name: '로우앵글', pos: new THREE.Vector3(0, 1.06, 3.75), target: new THREE.Vector3(0, 1.06, 0) },
+    { name: '클로즈업', pos: new THREE.Vector3(0, 1.37, 3.35), target: new THREE.Vector3(0, 1.08, 0) },
+    { name: '하이뷰',  pos: new THREE.Vector3(0, 3.35, 3.95), target: new THREE.Vector3(0, 0.85, 0) },
   ];
-  const CEREMONY_CAM = { pos: new THREE.Vector3(0, 1.36, 3.35), target: new THREE.Vector3(0, 1.05, -0.30) };
+  const CEREMONY_CAM = { pos: new THREE.Vector3(0, 1.60, 4.10), target: new THREE.Vector3(0, 1.05, -0.30) };
   let camIndex = 0;
   const curCamPos = camModes[0].pos.clone(), curCamTarget = camModes[0].target.clone();
   camera.position.copy(curCamPos); camera.lookAt(curCamTarget);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x222633, 1.1));
-  const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.0); keyLight.position.set(1.5, 6.5, 4.5); scene.add(keyLight);
+  scene.add(new THREE.HemisphereLight(0xe8efff, 0x766354, 1.35));
+  const keyLight = new THREE.DirectionalLight(0xfff3e3, 2.15); keyLight.position.set(1.5, 6.5, 4.5); scene.add(keyLight);
+  const fill = new THREE.DirectionalLight(0xd8e9ff, 0.9); fill.position.set(-3,3,1); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(0,4,-4); scene.add(rim);
 
   function makeOctagonMatTex() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(256, 256, 20, 256, 256, 260);
-    g.addColorStop(0, '#444c5e'); g.addColorStop(0.65, '#272e3a'); g.addColorStop(1, '#12161e');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-    ctx.save(); ctx.translate(256, 256);
-    ctx.strokeStyle = 'rgba(226,232,240,0.32)'; ctx.lineWidth = 4;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 + Math.PI / 8; if (i === 0) ctx.moveTo(Math.cos(a)*176, Math.sin(a)*176); else ctx.lineTo(Math.cos(a)*176, Math.sin(a)*176); }
-    ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(239,68,68,0.52)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 112, Math.PI*0.62, Math.PI*1.38); ctx.stroke();
-    ctx.strokeStyle = 'rgba(59,130,246,0.52)'; ctx.beginPath(); ctx.arc(0, 0, 112, -Math.PI*0.38, Math.PI*0.38); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.font = '900 26px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TIRE FIGHT', 0, -8);
-    ctx.restore();
-    return new THREE.CanvasTexture(c);
-  }
-  function makeCrowdBannerTex() {
-    const c = document.createElement('canvas'); c.width = 768; c.height = 200;
-    const ctx = c.getContext('2d');
-    const bg = ctx.createLinearGradient(0, 0, 0, 200);
-    bg.addColorStop(0, '#070a12'); bg.addColorStop(0.55, '#161c2c'); bg.addColorStop(1, '#080b12');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, 768, 200);
-    for (let row = 0; row < 3; row++) {
-      const baseY = 92 + row * 38;
-      for (let x = 0; x < 768; x += 20 + Math.random()*7) {
-        const hue = Math.random() < 0.5 ? '#1e293b' : (Math.random() < 0.5 ? '#2c1e2e' : '#17253d');
-        ctx.fillStyle = hue; ctx.beginPath(); ctx.arc(x, baseY + 14, 13, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 13, baseY + 14, 26, 30);
-        ctx.fillStyle = '#382c26'; ctx.beginPath(); ctx.arc(x, baseY - 1, 6.8, 0, Math.PI*2); ctx.fill();
-        if (Math.random() < 0.55) {
-          ctx.strokeStyle = hue; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(x-10, baseY+10); ctx.lineTo(x-15, baseY-12); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(x+10, baseY+10); ctx.lineTo(x+15, baseY-12); ctx.stroke();
-        }
-        if (Math.random() < 0.24) {
-          ctx.fillStyle = Math.random() < 0.6 ? 'rgba(255,247,214,0.88)' : (Math.random() < 0.5 ? 'rgba(248,113,113,0.85)' : 'rgba(96,165,250,0.85)');
-          ctx.beginPath(); ctx.arc(x + 11, baseY - 10 - Math.random()*10, 2.6, 0, Math.PI*2); ctx.fill();
-        }
-      }
-    }
-    const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(2, 1); return tex;
+    const c=document.createElement('canvas');c.width=c.height=1024;const ctx=c.getContext('2d');
+    ctx.fillStyle='#d8d7d1';ctx.fillRect(0,0,1024,1024);
+    const grain=ctx.getImageData(0,0,1024,1024);let z=1701;
+    for(let i=0;i<grain.data.length;i+=4){z=(z*1664525+1013904223)>>>0;const d=(z/4294967296-.5)*15;grain.data[i]+=d;grain.data[i+1]+=d;grain.data[i+2]+=d;}
+    ctx.putImageData(grain,0,0);
+    ctx.translate(512,512);ctx.strokeStyle='#202124';ctx.lineWidth=10;ctx.beginPath();
+    for(let i=0;i<8;i++){const a=i*Math.PI/4+Math.PI/8;ctx.lineTo(Math.cos(a)*455,Math.sin(a)*455);}ctx.closePath();ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='#93938d';ctx.beginPath();ctx.arc(0,0,240,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#ab202c';ctx.fillRect(-438,-9,110,18);ctx.fillStyle='#225e9e';ctx.fillRect(328,-9,110,18);
+    ctx.textAlign='center';ctx.fillStyle='#252525';ctx.font='italic 900 64px Arial';ctx.fillText('TIRE FIGHT',0,230);
+    ctx.font='bold 24px Arial';ctx.letterSpacing='4px';ctx.fillText('C H A M P I O N S H I P',0,268);
+    const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;
   }
   function makeTireTex() {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64;
@@ -389,9 +373,25 @@
 
   const arenaMat = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.7, 0.25, 8), new THREE.MeshLambertMaterial({ map: makeOctagonMatTex() }));
   arenaMat.position.y = -0.125; arenaMat.rotation.y = Math.PI / 8; scene.add(arenaMat);
-  const crowdWall = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.2, 4.4, 24, 1, true, Math.PI * 0.45, Math.PI * 1.10), new THREE.MeshBasicMaterial({ map: makeCrowdBannerTex(), side: THREE.BackSide }));
-  crowdWall.position.y = 1.9; scene.add(crowdWall);
-
+  const crowdTexture = new THREE.TextureLoader().load('assets/arena/championship-crowd.webp');
+  crowdTexture.encoding = THREE.sRGBEncoding; crowdTexture.wrapS=THREE.RepeatWrapping;crowdTexture.repeat.set(2,1);
+  const crowdWall = new THREE.Mesh(new THREE.CylinderGeometry(12,12,7.5,36,1,true,Math.PI*.40,Math.PI*1.20),
+    new THREE.MeshBasicMaterial({map:crowdTexture, side:THREE.BackSide, color:0xffffff}));
+  crowdWall.position.y=3.35;scene.add(crowdWall);
+  const crowd = TireArena3D.createAudience(scene);
+  // Stadium ring-side infrastructure: rail, LED fascia and suspended light bar.
+  const railMat=new THREE.MeshStandardMaterial({color:0x242529,roughness:.48,metalness:.5});
+  for(let i=0;i<5;i++){
+    const rail=new THREE.Mesh(new THREE.TorusGeometry(5.9+i*.80,.045,5,52,Math.PI*1.1),railMat);
+    rail.rotation.x=Math.PI/2;rail.rotation.z=Math.PI*.02;rail.position.y=.66+i*.49;scene.add(rail);
+  }
+  const bannerCanvas=document.createElement('canvas');bannerCanvas.width=1024;bannerCanvas.height=96;
+  const bc=bannerCanvas.getContext('2d');bc.fillStyle='#ac1827';bc.fillRect(0,0,1024,96);bc.fillStyle='#fff';bc.textAlign='center';bc.font='italic bold 47px Arial';bc.fillText('TIRE FIGHT   •   CHAMPIONSHIP',512,64);
+  const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.encoding=THREE.sRGBEncoding;bannerTex.wrapS=THREE.RepeatWrapping;bannerTex.repeat.set(3,1);
+  const fascia=new THREE.Mesh(new THREE.CylinderGeometry(6.05,6.05,.34,32,1,true,Math.PI*.46,Math.PI*1.08),new THREE.MeshBasicMaterial({map:bannerTex,side:THREE.DoubleSide}));fascia.position.y=.16;scene.add(fascia);
+  const truss = new THREE.Mesh(new THREE.TorusGeometry(4.8,.048,5,40),railMat);truss.rotation.x=Math.PI/2;truss.position.y=3.85;scene.add(truss);
+  const lampMat=new THREE.MeshBasicMaterial({color:0xfff7e9});const lampGeo=new THREE.BoxGeometry(.45,.08,.21);
+  for(let i=0;i<16;i++){const ang=i*Math.PI/8;const lamp=new THREE.Mesh(lampGeo,lampMat);lamp.position.set(Math.cos(ang)*4.8,3.78,Math.sin(ang)*4.8);lamp.rotation.y=-ang;scene.add(lamp);}
   const fenceMat = new THREE.MeshBasicMaterial({ map: makeFenceTex(), transparent: true, opacity: 0.46, side: THREE.DoubleSide });
   for (let i = 0; i < 8; i++) {
     const a1 = (i * Math.PI) / 4 + Math.PI / 8, a2 = ((i + 1) * Math.PI) / 4 + Math.PI / 8;
@@ -407,8 +407,11 @@
   }
 
   // Central Tire (compact authentic 1v1 spacing!)
-  const tire = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.115, 12, 32), new THREE.MeshLambertMaterial({ map: makeTireTex(), color: 0x282d38 }));
+  const tire = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.105, 14, 48), new THREE.MeshLambertMaterial({ map: makeTireTex(), color: 0x252525 }));
   tire.rotation.x = Math.PI / 2; tire.position.set(0, 0.115, 0.05); scene.add(tire);
+  const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(.105,.031,.055),new THREE.MeshStandardMaterial({color:0x303030,roughness:.96}),36);
+  const treadObj=new THREE.Object3D();for(let i=0;i<36;i++){const a=i*Math.PI*2/36;treadObj.position.set(Math.cos(a)*.39,.208,.05+Math.sin(a)*.39);treadObj.rotation.set(0,-a,0);treadObj.updateMatrix();tread.setMatrixAt(i,treadObj.matrix);}scene.add(tread);
+
   const redArc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 5, 16, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
   redArc.rotation.x = Math.PI/2; redArc.rotation.z = Math.PI*0.55; redArc.position.set(0, 0.225, 0.05); scene.add(redArc);
   const blueArc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 5, 16, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
@@ -421,96 +424,65 @@
   }
   addShadow(scene, 0, 1.00);
 
-  // ==================== PHOTOREALISTIC MULTI-POSE FIGHTER SPRITE RIGS ====================
-  const loader = new THREE.TextureLoader();
-  function loadPoseMap(srcObj) {
-    const map = {};
-    for (const [k, url] of Object.entries(srcObj)) {
-      const tex = loader.load(url);
-      tex.encoding = THREE.sRGBEncoding;
-      map[k] = tex;
-    }
-    return map;
-  }
-  const FIGHTER_TEX = {};
-  for (const [fid, mapObj] of Object.entries(FIGHTER_POSES_SRC)) FIGHTER_TEX[fid] = loadPoseMap(mapObj);
-  const REF_TEX = loader.load(REF_SRC); REF_TEX.encoding = THREE.sRGBEncoding;
-
-  function createPhotoFighterRig(xPos, facing, texMap) {
-    const root = new THREE.Group();
-    root.position.set(xPos, 0, 0.14);
-    addShadow(root, 0, 0.88);
-
-    const planeW = 1.62, planeH = 2.16;
-    const mat = new THREE.MeshBasicMaterial({ map: texMap.idle, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
-    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(planeW, planeH), mat);
-    sprite.position.y = planeH / 2 - 0.12; // grounds bare feet squarely onto octagon mat!
-    if (facing < 0) sprite.scale.x = -1; // mirror P2 so they face left toward P1!
-    root.add(sprite);
-
-    const punchArc = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.34, 14, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    punchArc.position.set(facing * 0.56, 1.36, 0.22); root.add(punchArc);
-
-    const shieldRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    shieldRing.position.set(facing * 0.32, 1.25, 0.22); root.add(shieldRing);
-
-    const parryArc = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.40, 14, 1, -1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    parryArc.position.set(facing * 0.52, 1.32, 0.24); root.add(parryArc);
-
-    scene.add(root);
-
+  // ==================== ARTICULATED REAL-TIME 3D ATHLETES ====================
+  function createPhotoFighterRig(xPos, facing) {
+    const root=new THREE.Group();root.position.set(xPos,0,.14);addShadow(root,0,.7);
+    const model=TireArena3D.createAthlete(facing);root.add(model.root);scene.add(root);
+    const sprite=new THREE.Group(); // existing animation channels, not a visible sprite
+    const dummyMat={color:new THREE.Color()};
+    const makeCue=()=>new THREE.Mesh(new THREE.RingGeometry(.18,.34,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0}));
+    const punchArc=makeCue(),shieldRing=makeCue(),parryArc=makeCue();
     return {
-      root, sprite, mat, texMap, punchArc, shieldRing, parryArc, facing, baseX: xPos,
-      currentPose: 'idle', charData: ROSTER[0], stance: 'right',
-      setPose(pose) {
-        if (this.currentPose === pose || !this.texMap[pose]) return;
-        this.currentPose = pose;
-        this.mat.map = this.texMap[pose];
-        this.mat.needsUpdate = true;
-      },
-      applyCharacter(cd, stance) {
-        this.charData = cd; this.stance = stance || cd.stance || 'right';
-        if (cd && FIGHTER_TEX[cd.id]) {
-          this.texMap = FIGHTER_TEX[cd.id];
-          const poseKey = this.currentPose || 'idle';
-          this.mat.map = this.texMap[poseKey] || this.texMap.idle;
-          this.mat.needsUpdate = true;
-        }
-        this.mat.color.setHex(0xffffff);
-        this.root.scale.setScalar(cd.scale || 1.0);
-      },
-      _hv: new THREE.Vector3(), _cv: new THREE.Vector3(), _bv: new THREE.Vector3(), _fv: new THREE.Vector3(),
-      getHeadWorld() { this._hv.set(this.root.position.x + this.facing * 0.06, this.root.position.y + 1.56, 0.25); return this._hv; },
-      getChinWorld() { this._cv.set(this.root.position.x + this.facing * 0.09, this.root.position.y + 1.40, 0.25); return this._cv; },
-      getBodyWorld() { this._bv.set(this.root.position.x + this.facing * 0.05, this.root.position.y + 0.96, 0.25); return this._bv; },
-      getFistWorld(moveKey) {
-        const fx = this.root.position.x, fy = this.root.position.y;
-        if (moveKey === 'body')     this._fv.set(fx + this.facing * 0.56, fy + 0.96, 0.25);
-        else if (moveKey === 'uppercut') this._fv.set(fx + this.facing * 0.48, fy + 1.42, 0.25);
-        else if (moveKey === 'hook')     this._fv.set(fx + this.facing * 0.56, fy + 1.50, 0.25);
-        else if (moveKey === 'straight') this._fv.set(fx + this.facing * 0.62, fy + 1.54, 0.25);
-        else                             this._fv.set(fx + this.facing * 0.56, fy + 1.54, 0.25);
-        return this._fv;
-      },
+      root,sprite,mat:dummyMat,model,punchArc,shieldRing,parryArc,facing,baseX:xPos,currentPose:'idle',
+      charData:ROSTER[0],stance:'right',
+      setPose(pose){this.currentPose=pose;},
+      applyCharacter(cd,stance){if(!cd)return;this.charData=cd;this.stance=stance||cd.stance;this.model.apply(cd.id,this.stance);this.root.scale.setScalar(cd.scale||1);},
+      _hv:new THREE.Vector3(),_cv:new THREE.Vector3(),_bv:new THREE.Vector3(),_fv:new THREE.Vector3(),
+      getHeadWorld(){return this._hv.set(this.root.position.x+facing*.06,this.root.position.y+1.52,.19);},
+      getChinWorld(){return this._cv.set(this.root.position.x+facing*.09,this.root.position.y+1.40,.21);},
+      getBodyWorld(){return this._bv.set(this.root.position.x+facing*.05,this.root.position.y+1.02,.19);},
+      getFistWorld(m){return this._fv.set(this.root.position.x+facing*.49,this.root.position.y+(m==='body'?1.03:1.47),.17);}
     };
   }
+  const refRoot=new THREE.Group();refRoot.position.set(0,0,-.80);addShadow(refRoot,0,.65);
+  const refModel=TireArena3D.createAthlete(0,true);refModel.apply('volkan','right');refRoot.add(refModel.root);scene.add(refRoot);
+  const refBeam=new THREE.Mesh(new THREE.ConeGeometry(.68,3.6,14,1,true),new THREE.MeshBasicMaterial({color:0xe5bc63,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));refBeam.position.y=1.9;refRoot.add(refBeam);
+  const FIGHTER_X=.48;
+  const p1Rig=createPhotoFighterRig(-FIGHTER_X,1);
+  const p2Rig=createPhotoFighterRig(FIGHTER_X,-1);
 
-  // Real Photorealistic UFC Referee standing behind tire!
-  const refRoot = new THREE.Group(); refRoot.position.set(0, 0, -0.60); addShadow(refRoot, 0, 0.72);
-  const refSprite = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.42, 1.98),
-    new THREE.MeshBasicMaterial({ map: REF_TEX, transparent: true, alphaTest: 0.05 })
-  );
-  refSprite.position.y = 0.90;
-  refRoot.add(refSprite);
-  const refBeam = new THREE.Mesh(new THREE.ConeGeometry(0.68, 3.6, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-  refBeam.position.y = 1.9; refRoot.add(refBeam);
-  scene.add(refRoot);
-
-  const FIGHTER_X = 0.40;
-  const p1Rig = createPhotoFighterRig(-FIGHTER_X, 1, FIGHTER_TEX.volkan);
-  const p2Rig = createPhotoFighterRig(FIGHTER_X, -1, FIGHTER_TEX.taepung);
-
+  const compatImages = new Map();
+  function getCompatImage(url){
+    if(!compatImages.has(url)){const img=new Image();img.src=url;compatImages.set(url,img);}
+    return compatImages.get(url);
+  }
+  function drawCompatibility(ctx){
+    const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+    const crowd=getCompatImage('assets/arena/championship-crowd.webp');ctx.fillStyle='#252525';ctx.fillRect(0,0,w,h);
+    if(crowd.complete&&crowd.naturalWidth){const sc=Math.max(w/crowd.naturalWidth,h*.52/crowd.naturalHeight);ctx.save();ctx.beginPath();ctx.rect(0,0,w,h*.47);ctx.clip();ctx.drawImage(crowd,(w-crowd.naturalWidth*sc)/2,0,crowd.naturalWidth*sc,crowd.naturalHeight*sc);ctx.restore();}
+    const fade=ctx.createLinearGradient(0,0,0,h*.65);fade.addColorStop(0,'#15151522');fade.addColorStop(1,'#14141455');ctx.fillStyle=fade;ctx.fillRect(0,0,w,h*.70);
+    ctx.fillStyle='#bd2432';ctx.fillRect(0,h*.41,w,h*.058);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold italic '+Math.max(16,w*.018)+'px Arial';ctx.fillText('TIRE FIGHT CHAMPIONSHIP',w/2,h*.447);
+    const y=h*.47;
+    ctx.beginPath();ctx.moveTo(w*.08,y);ctx.lineTo(w*.92,y);ctx.lineTo(w,h*.71);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.lineTo(0,h*.71);ctx.closePath();const floor=ctx.createLinearGradient(0,y,0,h);floor.addColorStop(0,'#bdbbb6');floor.addColorStop(1,'#e7e5e0');ctx.fillStyle=floor;ctx.fill();
+    ctx.strokeStyle='#918f89';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(w*.5,h*.72,w*.33,h*.16,0,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#333';ctx.font='bold italic '+Math.max(16,w*.037)+'px Arial';ctx.fillText('TIRE FIGHT',w*.5,h*.88);
+    const cy=h*(camIndex===3?.705:.755),rad=Math.min(w*.115,h*.145);
+    ctx.beginPath();ctx.ellipse(w*.5,cy+5,rad,rad*.33,0,0,Math.PI*2);ctx.strokeStyle='#121212';ctx.lineWidth=rad*.25;ctx.stroke();
+    ctx.beginPath();ctx.ellipse(w*.5,cy-4,rad,rad*.33,0,0,Math.PI*2);ctx.strokeStyle='#2e2e2e';ctx.lineWidth=rad*.20;ctx.stroke();
+    ctx.lineWidth=rad*.025;ctx.strokeStyle='#c92736';ctx.beginPath();ctx.ellipse(w*.5,cy-5,rad,rad*.33,0,Math.PI*.53,Math.PI*1.46);ctx.stroke();ctx.strokeStyle='#2365b5';ctx.beginPath();ctx.ellipse(w*.5,cy-5,rad,rad*.33,0,-Math.PI*.47,Math.PI*.46);ctx.stroke();
+    const ref=getCompatImage(REF_SRC);const rh=h*.49,rw=rh*.72;if(ref.complete&&ref.naturalWidth)ctx.drawImage(ref,w*.5-rw/2,h*.66-rh,rw,rh);
+    const size=Math.min(h*(camIndex===2?.69:camIndex===3?.53:.60),w*.66);
+    function renderFighter(f){
+      const r=f.rig,src=FIGHTER_POSES_SRC[f.charId],im=getCompatImage(src[r.currentPose]||src.idle);
+      const ix=w*.5+r.root.position.x*size*.54,iy=cy-r.root.position.y*size*.42;
+      ctx.fillStyle='#2223';ctx.beginPath();ctx.ellipse(ix,cy, size*.11,size*.024,0,0,Math.PI*2);ctx.fill();
+      if(!im.complete||!im.naturalWidth)return;
+      const iw=size*im.naturalWidth/im.naturalHeight;ctx.save();ctx.translate(ix,iy);ctx.scale(r.facing,1);
+      ctx.drawImage(im,-iw/2,-size,iw,size);ctx.restore();
+      if(f.celebrate){ctx.fillStyle='#b98b3e';ctx.fillRect(ix-size*.065,iy-size*.45,size*.13,size*.045);ctx.fillStyle='#171717';ctx.font='bold '+Math.max(11,size*.027)+'px Arial';ctx.fillText('TFC',ix,iy-size*.416);}
+    }
+    renderFighter(p1);renderFighter(p2);
+  }
   // ==================== OBJECT POOLS (SPIKY IMPACT STARBURST & SWEAT STREAKS) ====================
   function makeImpactBurstTex() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -710,20 +682,27 @@
     p1Rig.applyCharacter(ROSTER.find(r => r.id === p1PickId), p1Stance); p2Rig.applyCharacter(ROSTER.find(r => r.id === p2PickId), p2Stance);
     el.pickInstruction.textContent = pickingSide === 'p1' ? 'P1 파이터를 선택하세요 (5명)' : `${mode === 'solo' ? '상대 CPU' : 'P2'} 파이터를 선택하세요 (5명)`;
     renderStatSummary();
+    const red=ROSTER.find(r=>r.id===p1PickId),blue=ROSTER.find(r=>r.id===p2PickId);
+    document.getElementById('hero-red').src=PORTRAITS[red.id];document.getElementById('hero-blue').src=PORTRAITS[blue.id];
+    document.getElementById('hero-red-name').textContent=red.name;
+    document.getElementById('hero-blue-name').textContent=blue.name;
+    el.p1Box.classList.toggle('selected-corner',pickingSide==='p1');
+    el.p2Box.classList.toggle('selected-corner',pickingSide==='p2');
   }
   function setMode(m) {
     mode = m;
     if (mode === 'solo') {
       el.modeSolo.className = 'mode-card ui-compact px-3 py-1.5 rounded-lg border border-[#F59E0B] bg-[#F59E0B] text-[#0F131A] font-semibold whitespace-nowrap';
       el.modeFriend.className = 'mode-card ui-compact px-3 py-1.5 rounded-lg border border-transparent bg-transparent hover:bg-[#1E2532] text-[#E8ECF4] font-medium whitespace-nowrap';
-      el.p2BoxBadge.textContent = 'CPU'; el.p2Badge.textContent = 'CPU'; el.hudModeLabel.textContent = '솔로 랭크';
+      el.p2BoxBadge.textContent = 'CPU'; el.p2Badge.textContent = 'CPU'; el.hudModeLabel.textContent = '챔피언 결정전';
       el.dockSolo.classList.remove('hidden'); el.dockFriend.classList.add('hidden');
     } else {
       el.modeFriend.className = 'mode-card ui-compact px-3 py-1.5 rounded-lg border border-[#F59E0B] bg-[#F59E0B] text-[#0F131A] font-semibold whitespace-nowrap';
       el.modeSolo.className = 'mode-card ui-compact px-3 py-1.5 rounded-lg border border-transparent bg-transparent hover:bg-[#1E2532] text-[#E8ECF4] font-medium whitespace-nowrap';
-      el.p2BoxBadge.textContent = 'P2'; el.p2Badge.textContent = 'P2'; el.hudModeLabel.textContent = '친구 대전';
+      el.p2BoxBadge.textContent = 'P2'; el.p2Badge.textContent = 'P2'; el.hudModeLabel.textContent = '챔피언 결정전';
       el.dockSolo.classList.add('hidden'); el.dockFriend.classList.remove('hidden');
     }
+    el.modeSolo.setAttribute("aria-pressed",String(mode==="solo"));el.modeFriend.setAttribute("aria-pressed",String(mode==="friend"));
     renderRoster();
   }
   el.modeSolo.addEventListener('click', () => { AudioFX.init(); AudioFX.select(); setMode('solo'); });
@@ -867,10 +846,12 @@
       p2PickId = pick.id; p2Stance = pick.stance; p2Name = pick.name;
     }
     p1 = makeFighter('p1', p1PickId, p1Name, p1Stance, p1Rig); p2 = makeFighter('p2', p2PickId, p2Name, p2Stance, p2Rig);
+    [p1Rig,p2Rig].forEach(r=>{r.root.position.set(r.baseX,0,.14);r.sprite.rotation.set(0,0,0);});
     timeLeft = 20.0; lastSecInt = 20; hitstopTimer = 0; screenShake = 0; winnerRef = null; raiseHand = false; heldKeys.clear(); refBeam.material.opacity = 0;
     el.overlayStart.classList.add('hidden'); el.overlayPause.classList.add('hidden'); el.overlayResult.classList.add('hidden');
     el.mcBanner.classList.add('hidden'); el.btnPause.classList.add('hidden'); el.overlayCountdown.classList.remove('hidden');
     phase = 'countdown'; AudioFX.syncBGM(); syncHUD(true);
+    if(!useWebGL){[p1,p2].forEach(f=>Object.values(FIGHTER_POSES_SRC[f.charId]).forEach(getCompatImage));getCompatImage(REF_SRC);}
     playAnnouncer('countdown');
     const seq = [5, 4, 3, 2, 1, 'FIGHT!']; let idx = 0;
     const step = () => {
@@ -893,14 +874,14 @@
       playAnnouncer('intro'); setTimeout(() => AudioFX.drumroll(2.2), 1800); crowdExcite = 0.65;
       setTimeout(() => { el.mcSubtitle.textContent = 'DRUM ROLL...'; el.mcText.textContent = '두구두구두구...!!'; el.mcText.style.color = '#fde047'; }, 950);
       setTimeout(() => {
-        raiseHand = true; el.mcSubtitle.textContent = isDraw ? 'OFFICIAL DRAW' : 'WINNER!'; el.mcText.textContent = isDraw ? '무승부입니다!' : `${winner.name} 선수입니다!!`;
+        raiseHand = true; el.mcSubtitle.textContent = isDraw ? 'OFFICIAL DRAW' : 'AND NEW CHAMPION!'; el.mcText.textContent = isDraw ? '무승부입니다!' : `새로운 챔피언, ${winner.name}!`;
         el.mcText.style.color = isDraw ? '#cbd5e1' : (winner.id === 'p1' ? '#f87171' : '#60a5fa');
         if (!isDraw) playAnnouncer(winner.id === 'p1' ? 'red' : 'blue'); AudioFX.crowdCheer(2.4); crowdExcite = 1.0;
         if (winner) { winner.celebrate = true; refBeam.material.opacity = 0.16; refBeam.position.x = winner.id === 'p1' ? -0.60 : 0.60; spawnConfetti(); }
         setTimeout(() => {
           phase = 'over';
-          el.resultType.textContent = reason === 'KO' ? 'KO VICTORY' : (isDraw ? 'DRAW' : 'TIME UP — 판정 결과');
-          el.resultTitle.textContent = isDraw ? '무승부!' : `${winner.name} 승리!`;
+          el.resultType.textContent = reason === 'KO' ? 'CHAMPIONSHIP • KO' : (isDraw ? 'CHAMPIONSHIP • DRAW' : 'CHAMPIONSHIP • DECISION');
+          el.resultTitle.textContent = isDraw ? '무승부' : `${winner.name} 챔피언 등극!`;
           el.resultSub.textContent = reason === 'KO' ? `${Math.max(0, 20 - timeLeft).toFixed(1)}초 만에 KO 승리를 거뒀습니다!` : `타격 점수 ${p1.score} vs ${p2.score}으로 경기가 종료되었습니다.`;
           if (mode === 'solo') {
             el.rankDelta.classList.remove('hidden');
@@ -947,7 +928,7 @@
       r.mat.color.setHex(f.stats.tint || 0xffffff);
     }
 
-    if (phase === 'ceremony' || phase === 'over') {
+    if ((phase === 'ceremony' || phase === 'over') && !f.ko) {
       r.setPose(f.celebrate && raiseHand ? 'win' : 'idle');
       r.root.position.x = lerp(r.root.position.x, f.id === 'p1' ? -0.52 : 0.52, dt * 3.5);
       r.root.position.y = lerp(r.root.position.y, 0, dt * 5);
@@ -1076,7 +1057,7 @@
       }
 
       if (isDuck) ty -= 0.16;
-      if (!f.hitApplied && f.atkTime >= w + ac * 0.38 && f.atkTime <= w + ac) { f.hitApplied = true; resolveHit(f, opp, f.attack); }
+      if (!f.hitApplied && f.atkTime + dt >= w + ac * 0.38 && f.atkTime <= w + ac) { f.hitApplied = true; resolveHit(f, opp, f.attack); }
       f.atkTime += dt; if (f.atkTime >= total) { f.attack = null; f.atkTime = 0; }
     } else if (f.weaveActive) {
       f.weaveProg += dt * (1.55 * f.speedMult); const u = Math.min(1, f.weaveProg), dir = f.weaveActive === 'left' ? -1 : 1;
@@ -1095,8 +1076,8 @@
     if (f.recoilAmt > 0.001) f.recoilAmt = Math.max(0, f.recoilAmt - dt * 3.0);
 
     r.setPose(pose);
-    r.root.position.x = lerp(r.root.position.x, tx, sp);
-    r.root.position.y = lerp(r.root.position.y, ty, sp);
+    r.root.position.x = lerp(r.root.position.x, r.baseX+(tx-r.baseX)*.48, sp);
+    r.root.position.y = lerp(r.root.position.y, Math.max(-.045,ty*.18), sp);
     r.sprite.rotation.z = lerp(r.sprite.rotation.z, rotZ, sp);
     r.sprite.scale.x = lerp(r.sprite.scale.x, dirSign * sx, Math.min(1, dt * 14));
     r.sprite.scale.y = lerp(r.sprite.scale.y, sy, Math.min(1, dt * 14));
@@ -1185,17 +1166,34 @@
   window.addEventListener('resize', resize); resize();
 
   let lastTs = 0;
+  let renderQuality=Math.min(window.devicePixelRatio||1,1.25), frameSum=0, frameCount=0, qualitySample=0;
+  function updateModel(f){
+    const r=f.rig;let strength=0;
+    if(f.attack){const m=MOVES[f.attack],w=m.windup/f.speedMult,a=m.active/f.speedMult,rc=m.recover/f.speedMult;
+      const t=f.atkTime;strength=t<w?.10*(t/w):t<w+a?Math.sin(Math.min(1,(t-w)/a)*Math.PI*.63):Math.max(0,1-(t-w-a)/rc)*.85;
+    }
+    r.model.update(r.currentPose,f,animClock,strength,r.sprite.rotation.z,phase==='ceremony'||phase==='over');
+  }
   function loop(ts) {
     requestAnimationFrame(loop);
-    const rawDt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016; lastTs = ts;
+    const elapsed = lastTs ? Math.min(.25,(ts-lastTs)/1000) : .016;
+    const rawDt=Math.min(.08,elapsed);lastTs=ts;
     if (phase === 'paused') return;
+    // Menu is fully DOM-based; do not burn GPU while configuring a match.
+    if(phase==='menu')return;
+    if(phase==='playing'&&rawDt>0){frameSum+=elapsed;frameCount++;qualitySample+=elapsed;
+      if(qualitySample>2.5){const avg=frameSum/frameCount;if(avg>.024&&renderQuality>.72){renderQuality=Math.max(.7,renderQuality-.12);renderer.setPixelRatio(renderQuality);resize();}
+        else if(avg<.0178&&renderQuality<Math.min(window.devicePixelRatio||1,1.25)){renderQuality=Math.min(Math.min(window.devicePixelRatio||1,1.25),renderQuality+.04);renderer.setPixelRatio(renderQuality);resize();}
+        frameSum=0;frameCount=0;qualitySample=0;
+      }
+    }
     if (hitstopTimer > 0) { hitstopTimer -= rawDt; return; }
     const dt = rawDt * (phase === 'ceremony' && winnerRef && winnerRef.reason === 'KO' && ceremonyTimer < 0.8 ? 0.55 : 1.0);
     animClock += dt; crowdExcite = Math.max(0.15, crowdExcite - rawDt * 0.25);
     if (phase === 'ceremony') ceremonyTimer += rawDt;
 
     if (phase === 'playing') {
-      timeLeft -= rawDt; const sec = Math.ceil(timeLeft);
+      timeLeft -= elapsed; const sec = Math.ceil(timeLeft);
       if (sec <= 5 && sec > 0 && sec < lastSecInt) AudioFX.tick(); lastSecInt = sec;
       if (timeLeft <= 0) { timeLeft = 0; AudioFX.bell(2); beginCeremony('TIMEUP', null); }
       [p1, p2].forEach(f => {
@@ -1210,9 +1208,9 @@
     }
 
     animatePhotoFighter(p1, p2, dt); animatePhotoFighter(p2, p1, dt);
-    crowdWall.position.y = 1.9 + Math.abs(Math.sin(animClock * 4.0)) * (0.04 + crowdExcite * 0.08);
+    if(useWebGL){updateModel(p1);updateModel(p2);crowd.animate(animClock,crowdExcite);refModel.update(raiseHand?'win':'idle',null,animClock);}
     const inCer = (phase === 'ceremony' || phase === 'over');
-    refRoot.position.z = lerp(refRoot.position.z, inCer ? -0.28 : -0.60, rawDt * 3);
+    refRoot.position.z = lerp(refRoot.position.z, inCer ? -0.48 : -0.87, rawDt * 3);
 
     for (let i = 0; i < swPool.length; i++) {
       const s = swPool[i]; if (!s.active) continue; s.life -= rawDt;
