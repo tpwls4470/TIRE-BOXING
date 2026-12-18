@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>타이어 파이트 — Tire Boxing</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0F131A; color: #E8ECF4;
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      font-size: 18px;
+    }
+    /* Minimum 18px readability floor for all text inside Home & HUD */
+    #overlay-start .text-\[9px\], #overlay-start .text-\[10px\], #overlay-start .text-\[11px\], #overlay-start .text-xs, #overlay-start .text-sm,
+    #overlay-auth .text-xs, #overlay-auth .text-sm, #overlay-profile .text-xs, #overlay-profile .text-sm,
+    header .text-\[9px\], header .text-\[10px\], header .text-\[11px\], header .text-xs, header .text-sm,
+    footer .text-\[9px\], footer .text-\[10px\], footer .text-\[11px\], footer .text-xs, footer .text-sm {
+      font-size: 18px !important;
+      line-height: 1.25 !important;
+    }
+    .font-display { font-family: 'Noto Sans KR', 'Inter', sans-serif; font-weight: 600; letter-spacing: -0.02em; }
+    .glass-home {
+      background: rgba(22, 27, 36, 0.96);
+      border: 1px solid #2B3445;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+    }
+    .flat-modal {
+      background: #161B24;
+      border: 1px solid #2B3445;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+    }
+    .flat-input {
+      width: 100%; background: #0F131A; color: #E8ECF4;
+      border: 1px solid #2B3445; border-radius: 12px;
+      padding: 10px 14px; font-size: 18px; outline: none;
+      transition: border-color 150ms ease;
+    }
+    .flat-input:focus { border-color: #F59E0B; }
+    .ui-compact { font-size: 14px !important; line-height: 1.2 !important; }
+    .mode-card {
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+    }
+    .mode-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,0.32); }
+    .corner-card {
+      transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, transform 180ms ease;
+    }
+    .corner-card:hover { transform: translateY(-2px); opacity: 1 !important; }
+    .cta-start {
+      transition: transform 160ms ease, background-color 160ms ease;
+    }
+    .cta-start:hover { transform: translateY(-2px); background-color: #fbbf24; }
+    .cta-start:active { transform: translateY(0) scale(0.985); }
+    #game-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .hp-bar-inner { transition: width 90ms linear; }
+    @keyframes floatUp {
+      0%   { opacity: 0; transform: translate(-50%, 0) scale(0.78); }
+      16%  { opacity: 1; transform: translate(-50%, -22px) scale(1.26); }
+      74%  { opacity: 1; transform: translate(-50%, -58px) scale(1.04); }
+      100% { opacity: 0; transform: translate(-50%, -88px) scale(0.94); }
+    }
+    .callout {
+      position: absolute; pointer-events: none; z-index: 25;
+      font-family: 'Noto Sans KR', 'Inter', sans-serif; font-weight: 900; letter-spacing: -0.03em;
+      -webkit-text-stroke: 2px rgba(0,0,0,0.9);
+      paint-order: stroke fill;
+      text-shadow: 0 4px 0 rgba(0,0,0,0.92), 0 8px 22px rgba(0,0,0,0.88), 0 0 18px rgba(0,0,0,0.65);
+      animation: floatUp 920ms cubic-bezier(0.18, 0.88, 0.28, 1) forwards; white-space: nowrap;
+      will-change: transform, opacity;
+    }
+    @keyframes countPop {
+      0%   { opacity: 0; transform: scale(0.42); }
+      22%  { opacity: 1; transform: scale(1.18); }
+      70%  { opacity: 1; transform: scale(1.0); }
+      100% { opacity: 0; transform: scale(0.86); }
+    }
+    .count-pop { animation: countPop 820ms ease-out forwards; }
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); color: #ef4444; }
+      50% { transform: scale(1.14); color: #fca5a5; }
+    }
+    .timer-urgent { animation: timerPulse 0.6s infinite; }
+    .panel-solid {
+      background: rgba(11, 15, 25, 0.90);
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .ctrl-btn {
+      transition: transform 55ms ease, background-color 55ms ease, border-color 55ms ease;
+    }
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      transform: translateY(2px) scale(0.94);
+      filter: brightness(1.38);
+      border-color: #fde047 !important;
+    }
+    .kbd-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 26px; height: 24px; padding: 0 6px;
+      border-radius: 5px; font-size: 18px; font-weight: 600; line-height: 1;
+      background: rgba(0,0,0,0.62); border: 1px solid rgba(255,255,255,0.32);
+      color: #f8fafc;
+    }
+    #impact-flash {
+      pointer-events: none; position: fixed; inset: 0; z-index: 22;
+      opacity: 0; transition: opacity 110ms ease-out;
+    }
+    .char-card {
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+    }
+    .char-card:hover {
+      transform: translateY(-5px) scale(1.025);
+      border-color: rgba(255, 255, 255, 0.42) !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+    }
+    .char-card.active-p1 { border-color: rgba(239, 68, 68, 0.9) !important; background: rgba(239, 68, 68, 0.16) !important; box-shadow: 0 0 28px rgba(239, 68, 68, 0.22); }
+    .char-card.active-p2 { border-color: rgba(59, 130, 246, 0.9) !important; background: rgba(59, 130, 246, 0.16) !important; box-shadow: 0 0 28px rgba(59, 130, 246, 0.22); }
+    .stance-btn { transition: all 150ms ease; }
+    .stance-btn:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.4); }
+    .stance-btn.active {
+      background: #f59e0b !important; color: #0f172a !important;
+      border-color: #fde047 !important; font-weight: 800;
+    }
+    input[type="text"] { user-select: text; -webkit-user-select: text; }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <canvas id="game-canvas"></canvas>
+  <div id="callout-layer" class="pointer-events-none fixed inset-0 overflow-hidden z-20"></div>
+  <div id="impact-flash"></div>
+
+  <!-- Top Broadcast HUD -->
+  <header class="fixed top-0 inset-x-0 z-30 px-4 pt-3.5 sm:px-8 sm:pt-5 pointer-events-none">
+    <div class="max-w-6xl mx-auto flex items-start justify-between gap-5 sm:gap-10">
+
+      <!-- P1 Red Corner -->
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-3 mb-2 px-1">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span>
+            <span id="p1-name-hud" class="font-display text-sm sm:text-lg tracking-wide text-red-100 truncate">볼칸</span>
+            <span class="text-[9px] font-bold bg-red-600 text-white px-1.5 py-0.5 rounded shrink-0">P1</span>
+            <span id="p1-stance-hud" class="hidden sm:inline-block text-[9px] font-bold bg-white/10 text-amber-200 px-1.5 py-0.5 rounded shrink-0">오소독스</span>
+          </div>
+          <div class="text-right shrink-0 ml-3 flex items-baseline gap-2">
+            <span class="text-[10px] text-slate-400 mr-1">점수</span>
+            <span id="p1-score" class="font-display text-lg sm:text-2xl text-amber-300 leading-none">0</span>
+          </div>
+        </div>
+        <div class="relative h-6 sm:h-7 w-full rounded-md bg-black/80 border border-red-500/55 overflow-hidden">
+          <div id="p1-hp-bar" class="hp-bar-inner absolute inset-y-0 left-0 bg-[#DC2626]" style="width:100%"></div>
+          <span id="p1-hp-text" class="absolute inset-0 flex items-center justify-end pr-2.5 text-[18px] font-semibold text-white drop-shadow">170</span>
+        </div>
+        <div class="mt-2 h-2 w-3/4 rounded-full bg-black/70 overflow-hidden">
+          <div id="p1-stam-bar" class="h-full bg-[#F59E0B]" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Center Timer + Controls -->
+      <div class="shrink-0 flex flex-col items-center">
+        <div class="panel-solid rounded-2xl px-5 py-2 sm:px-7 sm:py-2.5 text-center">
+          <div id="hud-mode-label" class="text-[9px] font-semibold tracking-[0.14em] text-amber-300 uppercase">솔로 랭크</div>
+          <div id="timer-display" class="font-display text-2xl sm:text-3xl leading-none text-white tabular-nums mt-0.5">20.0</div>
+        </div>
+        <div class="flex items-center gap-2 mt-2.5 pointer-events-auto">
+          <button id="btn-cam" class="panel-solid hover:bg-white/15 text-[10px] px-2 py-0.5 rounded-full text-slate-200">시점: 관찰자</button>
+          <button id="btn-mute" title="소리 켜기/끄기" class="panel-solid hover:bg-white/15 px-3 py-1 rounded-full text-slate-200 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+          <button id="btn-pause" class="panel-solid hover:bg-white/15 text-[10px] px-2 py-0.5 rounded-full text-slate-200 hidden">⏸</button>
+        </div>
+      </div>
+
+      <!-- P2 / CPU Blue Corner -->
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-3 mb-2 px-1">
+          <div class="text-left shrink-0 mr-3 flex items-baseline gap-2">
+            <span id="p2-score" class="font-display text-lg sm:text-2xl text-amber-300 leading-none">0</span>
+            <span class="text-[10px] text-slate-400 ml-1">점수</span>
+          </div>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="p2-stance-hud" class="hidden sm:inline-block text-[9px] font-bold bg-white/10 text-sky-200 px-1.5 py-0.5 rounded shrink-0">사우스포</span>
+            <span id="p2-badge" class="text-[9px] font-bold bg-blue-600 text-white px-1.5 py-0.5 rounded shrink-0">CPU</span>
+            <span id="p2-name-hud" class="font-display text-sm sm:text-lg tracking-wide text-blue-100 truncate">태풍</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+          </div>
+        </div>
+        <div class="relative h-6 sm:h-7 w-full rounded-md bg-black/80 border border-blue-500/55 overflow-hidden">
+          <div id="p2-hp-bar" class="hp-bar-inner absolute inset-y-0 right-0 bg-[#2563EB]" style="width:100%"></div>
+          <span id="p2-hp-text" class="absolute inset-0 flex items-center justify-start pl-2.5 text-[18px] font-semibold text-white drop-shadow">170</span>
+        </div>
+        <div class="mt-0.5 ml-auto h-1.5 w-3/4 rounded-full bg-black/70 overflow-hidden">
+          <div id="p2-stam-bar" class="h-full ml-auto bg-[#F59E0B]" style="width:100%"></div>
+        </div>
+      </div>
+
+    </div>
+    <!-- Subtle Telegraph Cue for Parry/Dodge -->
+    <div class="mt-1.5 flex justify-center h-6">
+      <div id="telegraph-badge" class="hidden panel-solid rounded-full px-3 py-0.5 text-[11px] font-bold border-amber-400/70 text-amber-200"></div>
+    </div>
+  </header>
+
+  <!-- Countdown -->
+  <div id="overlay-countdown" class="hidden fixed inset-0 z-35 flex items-center justify-center pointer-events-none">
+    <div id="countdown-num" class="font-display text-8xl sm:text-9xl text-amber-300">5</div>
+  </div>
+
+  <!-- MC Banner -->
+  <div id="mc-banner" class="hidden fixed inset-x-0 top-28 sm:top-32 z-30 flex flex-col items-center pointer-events-none px-4">
+    <div class="panel-solid rounded-2xl px-6 py-3 text-center border-amber-400/70">
+      <div id="mc-subtitle" class="text-xs font-medium tracking-[0.2em] text-amber-300 uppercase">심판 공식 발표</div>
+      <div id="mc-text" class="font-display text-3xl sm:text-5xl text-white mt-0.5">자, 승리자는...!</div>
+    </div>
+  </div>
+
+  <!-- Combo / Counter Badge -->
+  <div class="fixed bottom-32 inset-x-0 flex justify-center pointer-events-none z-20 px-4">
+    <div id="combo-badge" class="hidden panel-solid rounded-full px-4 py-1 text-xs sm:text-sm font-bold text-amber-300 border-amber-400/60"></div>
+  </div>
+
+  <!-- Bottom Control Dock: LEFT = QWER+F+SPACE | RIGHT = ARROWS -->
+  <footer class="fixed bottom-0 inset-x-0 z-20 px-3 pb-4 sm:px-6 sm:pb-5 pointer-events-none">
+    <div id="dock-solo" class="max-w-6xl mx-auto flex items-end justify-between gap-4 sm:gap-6">
+      <!-- LEFT HAND: Q W E R + F + SPACE -->
+      <div class="pointer-events-auto panel-solid rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5">
+        <div class="text-[9px] font-bold text-rose-300 px-0.5 tracking-wider">왼손 · 공격 (QWER) &amp; 패링 (SPACE)</div>
+        <div class="flex gap-2.5">
+          <button data-atk="jab" data-key="jab" class="ctrl-btn h-12 w-[74px] sm:w-[88px] rounded-lg bg-red-950/95 border border-red-400/55 text-white flex flex-col items-center justify-center leading-tight">
+            <span class="flex items-center gap-1"><span class="kbd-pill">Q</span><span class="text-[9px] text-amber-300 font-bold">+1</span></span>
+            <span class="font-display text-xs mt-0.5">잽</span>
+          </button>
+          <button data-atk="straight" data-key="straight" class="ctrl-btn h-12 w-[104px] sm:w-[122px] rounded-lg bg-red-900/95 border border-red-400/60 text-white flex flex-col items-center justify-center leading-tight">
+            <span class="flex items-center gap-1"><span class="kbd-pill">W</span><span class="text-[9px] text-amber-300 font-bold">+2</span></span>
+            <span class="font-display text-[11px] mt-0.5">스트레이트</span>
+          </button>
+          <button data-atk="hook" data-key="hook" class="ctrl-btn h-12 w-[74px] sm:w-[88px] rounded-lg bg-orange-950/95 border border-orange-400/55 text-white flex flex-col items-center justify-center leading-tight">
+            <span class="flex items-center gap-1"><span class="kbd-pill">E</span><span class="text-[9px] text-amber-300 font-bold">+3</span></span>
+            <span class="font-display text-xs mt-0.5">훅</span>
+          </button>
+          <button data-atk="uppercut" data-key="uppercut" class="ctrl-btn h-12 w-[108px] sm:w-[124px] rounded-lg bg-rose-950/95 border border-rose-400/65 text-white flex flex-col items-center justify-center leading-tight">
+            <span class="flex items-center gap-1"><span class="kbd-pill">R</span><span class="text-[9px] text-amber-300 font-bold">+4</span></span>
+            <span class="font-display text-xs mt-0.5">어퍼컷</span>
+          </button>
+        </div>
+        <div class="flex gap-2.5">
+          <button data-atk="body" data-key="body" class="ctrl-btn h-11 w-[108px] sm:w-[124px] rounded-lg bg-amber-950/95 border border-amber-400/55 text-white flex items-center justify-center gap-1.5">
+            <span class="kbd-pill">F</span><span class="font-display text-xs">바디</span><span class="text-[9px] text-amber-300 font-bold">+2</span>
+          </button>
+          <button data-parry="p1" data-key="parry" class="ctrl-btn flex-1 h-11 rounded-lg bg-cyan-950/95 border-2 border-cyan-400/80 text-cyan-100 flex items-center justify-center gap-1.5">
+            <span class="kbd-pill text-cyan-200 border-cyan-300/60">SPACE</span>
+            <span class="font-display text-xs sm:text-sm">✋ 패링 (쳐내기)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT HAND: ARROW KEYS -->
+      <div class="pointer-events-auto panel-solid rounded-2xl p-3 sm:p-4">
+        <div class="text-[9px] font-bold text-cyan-300 mb-2 px-1 tracking-wider text-center">오른손 · 회피 / 위빙</div>
+        <div class="grid grid-cols-3 gap-2.5 w-[248px] sm:w-[276px]">
+          <div></div>
+          <button data-dodge="roll" data-key="roll" class="ctrl-btn h-12 rounded-lg bg-cyan-950/90 border border-cyan-400/50 text-cyan-100 flex flex-col items-center justify-center leading-tight">
+            <span class="kbd-pill">↑</span><span class="text-[9px] mt-0.5">숄더롤</span>
+          </button>
+          <div></div>
+          <button data-dodge="left" data-key="left" class="ctrl-btn h-12 rounded-lg bg-cyan-950/90 border border-cyan-400/50 text-cyan-100 flex flex-col items-center justify-center leading-tight">
+            <span class="kbd-pill">←</span><span class="text-[9px] mt-0.5">좌위빙</span>
+          </button>
+          <button data-dodge="duck" data-key="duck" class="ctrl-btn h-12 rounded-lg bg-cyan-950/90 border border-cyan-400/50 text-cyan-100 flex flex-col items-center justify-center leading-tight">
+            <span class="kbd-pill">↓</span><span class="text-[9px] mt-0.5">더킹</span>
+          </button>
+          <button data-dodge="right" data-key="right" class="ctrl-btn h-12 rounded-lg bg-cyan-950/90 border border-cyan-400/50 text-cyan-100 flex flex-col items-center justify-center leading-tight">
+            <span class="kbd-pill">→</span><span class="text-[9px] mt-0.5">우위빙</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Friend Mode 2P Dock -->
+    <div id="dock-friend" class="hidden max-w-5xl mx-auto flex items-end justify-between gap-2">
+      <div class="pointer-events-auto panel-solid rounded-xl px-3 py-2 text-[10px] sm:text-xs border-red-500/45 flex flex-wrap items-center gap-1.5">
+        <span class="font-bold text-red-400">P1</span>
+        <span><span class="kbd-pill">WASD</span> 회피</span>
+        <span><span class="kbd-pill">C</span> 패링</span>
+        <span><span class="kbd-pill">F</span> 잽</span>
+        <span><span class="kbd-pill">G</span> 스트</span>
+        <span><span class="kbd-pill">H</span> 바디</span>
+        <span><span class="kbd-pill">T</span> 훅</span>
+        <span><span class="kbd-pill">Y</span> 어퍼</span>
+      </div>
+      <div class="pointer-events-auto panel-solid rounded-xl px-3 py-2 text-[10px] sm:text-xs border-blue-500/45 flex flex-wrap items-center gap-1.5">
+        <span class="font-bold text-blue-400">P2</span>
+        <span><span class="kbd-pill">←↑↓→</span> 회피</span>
+        <span><span class="kbd-pill">P</span> 패링</span>
+        <span><span class="kbd-pill">J</span> 잽</span>
+        <span><span class="kbd-pill">K</span> 스트</span>
+        <span><span class="kbd-pill">L</span> 바디</span>
+        <span><span class="kbd-pill">I</span> 훅</span>
+        <span><span class="kbd-pill">O</span> 어퍼</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- HOME / CHARACTER & STANCE SELECT (FLAT 3-COLOR + AUTH) -->
+  <div id="overlay-start" class="fixed inset-0 z-40 flex items-center justify-center bg-[#0F131A]/82 p-3 sm:p-5 overflow-y-auto">
+    <div class="glass-home max-w-[860px] w-full rounded-[24px] p-5 sm:p-6 my-auto relative">
+
+      <!-- Header (Clean 2-Column Right-Aligned Flex, Zero Overlap) -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#2B3445]">
+        <!-- Left: Logo + Rank Badge -->
+        <div class="flex flex-col items-start gap-2.5">
+          <h1 class="inline-flex items-center text-3xl sm:text-[40px] font-bold tracking-tight leading-none select-none text-[#E8ECF4]" aria-label="타이어 파이트">
+            <span>타</span>
+            <span class="inline-flex items-center mx-[0.02em]" aria-hidden="true">
+              <img src="assets/01_로고/타이어_ㅇ_링.webp" alt="" class="w-[0.66em] h-[0.66em] object-contain" />
+              <span class="inline-block w-[0.13em] h-[0.90em] ml-[0.05em] rounded-[1.5px] bg-[#E8ECF4]"></span>
+            </span>
+            <span class="inline-flex items-center ml-[0.02em]" aria-hidden="true">
+              <img src="assets/01_로고/타이어_ㅇ_링.webp" alt="" class="w-[0.66em] h-[0.66em] object-contain" />
+              <span class="relative inline-flex items-center ml-[0.03em] h-[0.90em]">
+                <span class="inline-block w-[0.14em] h-[0.13em] rounded-l-[1px] bg-[#E8ECF4]"></span>
+                <span class="inline-block w-[0.13em] h-[0.90em] rounded-[1.5px] bg-[#E8ECF4]"></span>
+              </span>
+            </span>
+            <span class="inline-block w-[0.26em]"></span>
+            <span>파</span>
+            <span class="inline-flex items-center mx-[0.02em]" aria-hidden="true">
+              <img src="assets/01_로고/타이어_ㅇ_링.webp" alt="" class="w-[0.66em] h-[0.66em] object-contain" />
+              <span class="inline-block w-[0.13em] h-[0.90em] ml-[0.05em] rounded-[1.5px] bg-[#E8ECF4]"></span>
+            </span>
+            <span>트</span>
+          </h1>
+          <span id="rank-badge-home" class="ui-compact font-medium px-3 py-1 rounded-full bg-[#1E2532] border border-[#F59E0B] text-[#F59E0B]">브론즈 · 1000 RP (0승 0패)</span>
+        </div>
+
+        <!-- Right: Spaced 2-Row Controls (Auth + Mute / Mode Toggle) -->
+        <div class="flex flex-col items-end justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-2.5">
+            <button id="btn-auth-open" type="button" class="mode-card ui-compact h-9 px-3 rounded-xl bg-[#1E2532] border border-[#2B3445] hover:border-[#F59E0B] text-[#E8ECF4] font-medium flex items-center gap-1.5 whitespace-nowrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span id="auth-btn-label" class="ui-compact">로그인</span>
+            </button>
+            <button id="btn-mute-home" title="소리 켜기/끄기" class="mode-card w-9 h-9 rounded-xl bg-[#1E2532] border border-[#2B3445] hover:border-[#F59E0B] flex items-center justify-center text-[#E8ECF4]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-[#0F131A] border border-[#2B3445] gap-1 shrink-0">
+            <button id="mode-solo" class="mode-card ui-compact px-3 py-1.5 rounded-lg border border-[#F59E0B] bg-[#F59E0B] text-[#0F131A] font-semibold whitespace-nowrap">솔로 랭크</button>
+            <button id="mode-friend" class="mode-card ui-compact px-3 py-1.5 rounded-lg border border-transparent bg-transparent hover:bg-[#1E2532] text-[#E8ECF4] font-medium whitespace-nowrap">친구 대전</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Corner Name & Dominant Hand Setup -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-[660px] mx-auto mt-4">
+        <div id="p1-box" class="corner-card rounded-2xl bg-[#1E2532] border border-[#DC2626] px-3.5 py-2.5 cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-semibold bg-[#DC2626] text-white px-2 py-0.5 rounded-md shrink-0 tracking-wide">P1</span>
+            <div class="flex-1 flex items-center gap-1.5 border-b border-[#2B3445] focus-within:border-[#F59E0B] pb-0.5 min-w-0">
+              <input id="p1-name-input" type="text" maxlength="10" value="볼칸" placeholder="이름 입력" class="flex-1 bg-transparent outline-none text-[18px] font-medium text-[#E8ECF4] placeholder-[#64748B] min-w-0" />
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94A0B5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-[#2B3445]">
+            <span class="text-xs text-[#94A0B5] font-normal">주손</span>
+            <div class="flex gap-1.5">
+              <button type="button" id="p1-stance-right" class="stance-btn active text-xs font-medium px-2.5 py-1 rounded-lg border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4]">오소독스</button>
+              <button type="button" id="p1-stance-left" class="stance-btn text-xs font-medium px-2.5 py-1 rounded-lg border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4]">사우스포</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="p2-box" class="corner-card rounded-2xl bg-[#1E2532] border border-[#2B3445] px-3.5 py-2.5 cursor-pointer opacity-85">
+          <div class="flex items-center gap-2.5">
+            <span id="p2-box-badge" class="text-xs font-semibold bg-[#2563EB] text-white px-2 py-0.5 rounded-md shrink-0 tracking-wide">CPU</span>
+            <div class="flex-1 flex items-center gap-1.5 border-b border-[#2B3445] focus-within:border-[#F59E0B] pb-0.5 min-w-0">
+              <input id="p2-name-input" type="text" maxlength="10" value="태풍" placeholder="이름 입력" class="flex-1 bg-transparent outline-none text-[18px] font-medium text-[#E8ECF4] placeholder-[#64748B] min-w-0" />
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94A0B5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-[#2B3445]">
+            <span class="text-xs text-[#94A0B5] font-normal">주손</span>
+            <div class="flex gap-1.5">
+              <button type="button" id="p2-stance-right" class="stance-btn text-xs font-medium px-2.5 py-1 rounded-lg border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4]">오소독스</button>
+              <button type="button" id="p2-stance-left" class="stance-btn active text-xs font-medium px-2.5 py-1 rounded-lg border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4]">사우스포</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 Fighter Showcase Grid -->
+      <div class="mt-4">
+        <div class="flex items-center justify-between text-xs text-[#94A0B5] mb-2 px-0.5">
+          <span id="pick-instruction" class="font-normal">P1 파이터를 선택하세요</span>
+          <span class="text-xs text-[#94A0B5]">클릭하여 P1 / 상대 교체</span>
+        </div>
+        <div id="roster-grid" class="grid grid-cols-5 gap-2 sm:gap-3"></div>
+      </div>
+
+      <!-- Stats Summary + CTA -->
+      <div class="mt-4 pt-4 border-t border-[#2B3445] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <div id="selected-stat-summary" class="flex-1 grid grid-cols-4 gap-2.5 sm:gap-4"></div>
+        <button id="btn-start" class="cta-start sm:w-44 py-3 rounded-2xl text-lg font-bold tracking-wide bg-[#F59E0B] text-[#0F131A] shrink-0">
+          경기 시작
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL (로그인 / 회원가입 / 비밀번호 재설정) -->
+  <div id="overlay-auth" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#0F131A]/85 p-4">
+    <div class="flat-modal max-w-[440px] w-full rounded-[24px] p-6 relative">
+      <button id="btn-auth-close" type="button" title="닫기" class="absolute top-4 right-4 w-9 h-9 rounded-lg bg-[#1E2532] border border-[#2B3445] hover:border-[#F59E0B] text-[#E8ECF4] flex items-center justify-center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+
+      <h2 class="text-2xl font-bold text-[#E8ECF4] mb-4">계정</h2>
+
+      <div class="grid grid-cols-3 p-1 rounded-xl bg-[#0F131A] border border-[#2B3445] gap-1 mb-4">
+        <button type="button" data-auth-tab="login" class="auth-tab py-1.5 rounded-lg text-sm font-semibold bg-[#F59E0B] text-[#0F131A]">로그인</button>
+        <button type="button" data-auth-tab="signup" class="auth-tab py-1.5 rounded-lg text-sm font-medium text-[#E8ECF4] hover:bg-[#1E2532]">회원가입</button>
+        <button type="button" data-auth-tab="reset" class="auth-tab py-1.5 rounded-lg text-sm font-medium text-[#E8ECF4] hover:bg-[#1E2532]">재설정</button>
+      </div>
+
+      <div id="auth-msg" class="hidden mb-3 px-3 py-2 rounded-xl text-sm font-medium border"></div>
+
+      <form id="form-login" class="space-y-3">
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">아이디</label>
+          <input id="login-id" type="text" autocomplete="username" maxlength="20" placeholder="아이디 입력" class="flat-input" />
+        </div>
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">비밀번호</label>
+          <input id="login-pw" type="password" autocomplete="current-password" maxlength="32" placeholder="비밀번호 입력" class="flat-input" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0F131A] font-bold text-lg">로그인</button>
+      </form>
+
+      <form id="form-signup" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">닉네임 (게임 내 P1 표시)</label>
+          <input id="signup-nick" type="text" maxlength="10" placeholder="최대 10자" class="flat-input" />
+        </div>
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">아이디 (영문·숫자 3~20자)</label>
+          <input id="signup-id" type="text" autocomplete="username" maxlength="20" placeholder="예: fighter01" class="flat-input" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-[#94A0B5] mb-1">비밀번호</label>
+            <input id="signup-pw" type="password" autocomplete="new-password" maxlength="32" placeholder="4자 이상" class="flat-input" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#94A0B5] mb-1">비밀번호 확인</label>
+            <input id="signup-pw2" type="password" autocomplete="new-password" maxlength="32" placeholder="다시 입력" class="flat-input" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">기본 주손 스탠스</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="signup-stance-right" class="py-2 rounded-xl border border-[#F59E0B] bg-[#F59E0B] text-[#0F131A] text-sm font-semibold">오소독스</button>
+            <button type="button" id="signup-stance-left" class="py-2 rounded-xl border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4] text-sm font-medium">사우스포</button>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0F131A] font-bold text-lg">회원가입</button>
+      </form>
+
+      <form id="form-reset" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">가입한 아이디</label>
+          <input id="reset-id" type="text" maxlength="20" placeholder="아이디 입력" class="flat-input" />
+        </div>
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">가입 시 닉네임 확인</label>
+          <input id="reset-nick" type="text" maxlength="10" placeholder="닉네임 입력" class="flat-input" />
+        </div>
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">새 비밀번호</label>
+          <input id="reset-pw" type="password" maxlength="32" placeholder="4자 이상" class="flat-input" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0F131A] font-bold text-lg">비밀번호 재설정</button>
+      </form>
+
+      <p class="mt-3 text-xs text-[#94A0B5] text-center">계정과 전적은 현재 브라우저에 로컬 저장됩니다.</p>
+    </div>
+  </div>
+
+  <!-- PROFILE MODAL (마이페이지) -->
+  <div id="overlay-profile" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#0F131A]/85 p-4 overflow-y-auto">
+    <div class="flat-modal max-w-[500px] w-full rounded-[24px] p-6 relative my-auto">
+      <button id="btn-profile-close" type="button" title="닫기" class="absolute top-4 right-4 w-9 h-9 rounded-lg bg-[#1E2532] border border-[#2B3445] hover:border-[#F59E0B] text-[#E8ECF4] flex items-center justify-center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+
+      <h2 class="text-2xl font-bold text-[#E8ECF4]">내 프로필</h2>
+      <div id="prof-id-label" class="text-xs text-[#94A0B5] mt-0.5 mb-4">@user</div>
+
+      <div id="prof-msg" class="hidden mb-3 px-3 py-2 rounded-xl text-sm font-medium border"></div>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
+        <div class="rounded-xl bg-[#1E2532] border border-[#2B3445] p-3 text-center">
+          <div class="text-xs text-[#94A0B5]">등급</div>
+          <div id="prof-tier" class="text-lg font-bold text-[#F59E0B] mt-0.5">브론즈</div>
+        </div>
+        <div class="rounded-xl bg-[#1E2532] border border-[#2B3445] p-3 text-center">
+          <div class="text-xs text-[#94A0B5]">점수</div>
+          <div id="prof-rp" class="text-lg font-bold text-[#E8ECF4] mt-0.5">1000 RP</div>
+        </div>
+        <div class="rounded-xl bg-[#1E2532] border border-[#2B3445] p-3 text-center">
+          <div class="text-xs text-[#94A0B5]">전적</div>
+          <div id="prof-record" class="text-lg font-bold text-[#E8ECF4] mt-0.5">0승 0패</div>
+        </div>
+      </div>
+
+      <div class="space-y-3 pb-4 border-b border-[#2B3445]">
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">닉네임 수정</label>
+          <div class="flex gap-2">
+            <input id="prof-nick-input" type="text" maxlength="10" class="flat-input flex-1" />
+            <button id="btn-prof-save" type="button" class="px-4 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0F131A] font-bold text-sm shrink-0">저장</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-[#94A0B5] mb-1">기본 주손 스탠스</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="prof-stance-right" class="py-2 rounded-xl border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4] text-sm font-medium">오소독스</button>
+            <button type="button" id="prof-stance-left" class="py-2 rounded-xl border border-[#2B3445] bg-[#0F131A] text-[#E8ECF4] text-sm font-medium">사우스포</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <div class="text-xs text-[#94A0B5] mb-2">최근 경기 기록 (최대 10전)</div>
+        <div id="prof-history" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-[#2B3445] flex items-center justify-between gap-2">
+        <button id="btn-logout" type="button" class="px-4 py-2 rounded-xl bg-[#1E2532] border border-[#2B3445] hover:border-[#F59E0B] text-[#E8ECF4] text-sm font-medium">로그아웃</button>
+        <div id="del-acct-wrap" class="flex items-center gap-2">
+          <button id="btn-del-acct" type="button" class="px-3 py-2 rounded-xl border border-[#DC2626]/60 text-red-400 hover:bg-[#DC2626]/15 text-sm font-medium">회원 탈퇴</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="overlay-pause" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+    <div class="panel-solid max-w-xs w-full rounded-3xl p-6 text-center border border-white/20">
+      <h2 class="font-display text-3xl text-white">일시정지</h2>
+      <div class="mt-5 flex flex-col gap-2.5">
+        <button id="btn-resume" class="w-full py-3 rounded-xl font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">계속하기</button>
+        <button id="btn-pause-restart" class="w-full py-3 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white">다시 시작</button>
+        <button id="btn-pause-menu" class="w-full py-2.5 rounded-xl font-bold text-slate-300 hover:text-white">선수 선택으로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div id="overlay-result" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
+    <div class="panel-solid max-w-md w-full rounded-3xl p-6 text-center border border-white/25">
+      <div id="result-type" class="inline-block px-3 py-1 rounded-full bg-amber-500/25 border border-amber-400/60 text-amber-300 text-xs font-bold tracking-[0.16em] uppercase">KO VICTORY</div>
+      <h2 id="result-title" class="font-display text-3xl sm:text-4xl mt-2.5 text-white">볼칸 승리!</h2>
+      <p id="result-sub" class="text-slate-300 text-xs sm:text-sm mt-1"></p>
+      <div id="rank-delta" class="hidden mt-2 text-xs font-bold px-3 py-1 rounded-full inline-block"></div>
+      <div class="grid grid-cols-2 gap-3 mt-4">
+        <div class="rounded-2xl bg-red-950/50 border border-red-500/40 p-3">
+          <div id="res-p1-label" class="text-xs font-bold text-red-300">P1 볼칸</div>
+          <div id="res-p1-score" class="font-display text-3xl text-amber-300 mt-1">0</div>
+          <div id="res-p1-hp" class="text-[11px] text-slate-300">남은 HP: 170</div>
+          <div id="res-p1-hits" class="text-[10px] text-slate-400 mt-0.5">유효타: 0 · 회피: 0 · 패링: 0</div>
+        </div>
+        <div class="rounded-2xl bg-blue-950/50 border border-blue-500/40 p-3">
+          <div id="res-p2-label" class="text-xs font-bold text-blue-300">CPU 태풍</div>
+          <div id="res-p2-score" class="font-display text-3xl text-amber-300 mt-1">0</div>
+          <div id="res-p2-hp" class="text-[11px] text-slate-300">남은 HP: 170</div>
+          <div id="res-p2-hits" class="text-[10px] text-slate-400 mt-0.5">유효타: 0 · 회피: 0 · 패링: 0</div>
+        </div>
+      </div>
+      <div class="mt-5 flex gap-2.5">
+        <button id="btn-rematch" class="flex-1 py-3 rounded-2xl font-display text-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0F131A] font-bold">리매치!</button>
+        <button id="btn-menu" class="px-5 py-3 rounded-2xl font-bold bg-white/10 hover:bg-white/20 text-white">선수 변경</button>
+      </div>
+    </div>
+  </div>
+
+<script src="game-1.js"></script>
+</body>
+</html>
