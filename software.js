@@ -36,10 +36,11 @@ window.drawBout3D=(()=>{
  const color=colors.get(hex);
  for(let i=0,j=0;i<P.length;i+=3,j+=4){
  const x=P[i],y=P[i+1],z=P[i+2],s=e[3]*x+e[7]*y+e[11]*z+e[15];
- tmp[j]=(1+(e[0]*x+e[4]*y+e[8]*z+e[12])/s)*w*.5;tmp[j+1]=(1-(e[1]*x+e[5]*y+e[9]*z+e[13])/s)*h*.5;tmp[j+2]=s;
+ tmp[j]=(1+(e[0]*x+e[4]*y+e[8]*z+e[12])/s)*w*.5;tmp[j+1]=(1-(e[1]*x+e[5]*y+e[9]*z+e[13])/s)*h*.5;tmp[j+2]=e[15]===1&&e[3]===0&&e[7]===0&&e[11]===0?e[2]*x+e[6]*y+e[10]*z+e[14]:s;
  const a=N[i],b=N[i+1],c=N[i+2],X=n[0]*a+n[3]*b+n[6]*c,Y=n[1]*a+n[4]*b+n[7]*c,Z=n[2]*a+n[5]*b+n[8]*c;
  const inv=1/(Math.sqrt(X*X+Y*Y+Z*Z)||1);
  tmp[j+3]=.52+.59*Math.max(0,(-X*.35+Y*.74+Z*.57)*inv)+.18*Math.max(0,(X*.8+Y*.6)*inv);
+ if(geo.attributes.color)tmp[j+3]*=geo.attributes.color.array[i];
  }
  if(I)for(let i=0;i<I.length;i+=3)triangle(I[i]*4,I[i+1]*4,I[i+2]*4,color);
  else for(let i=0;i<P.length/3;i+=3)triangle(i*4,i*4+4,i*4+8,color);

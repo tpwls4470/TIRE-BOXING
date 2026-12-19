@@ -1,5 +1,5 @@
 window.FightSkin=(()=>{
- const maps=new Map(),faceBounds={guard:[101,13,164,107],viper:[84,13,152,112],volkan:[116,13,181,103],iron:[116,14,184,113],taepung:[131,4,185,74]};
+ const maps=new Map(),faceBounds={guard:[178,33,232,106],viper:[84,13,152,112],volkan:[116,13,181,103],iron:[116,14,184,113],taepung:[131,4,185,74]};
  function load(key,src){
   const image=new Image(),map=new THREE.Texture(image),asset={image,map};maps.set(key,asset);
   map.encoding=THREE.sRGBEncoding;map.minFilter=THREE.LinearFilter;map.generateMipmaps=false;
@@ -29,12 +29,20 @@ window.FightSkin=(()=>{
  }
  function head(parent,id,side){
   const [left,top,right,bottom]=faceBounds[id],im=maps.get(id).image;
-  const sizes={guard:[238,595],viper:[229,610],volkan:[268,583],iron:[273,605],taepung:[260,445]};
+  const sizes={guard:[384,512],viper:[229,610],volkan:[268,583],iron:[273,605],taepung:[260,445]};
   const [w,h]=sizes[id],verts=[],uv=[],idx=[],N=32;
-  const rows=[[0,.01,.01,.035,.53,.56],[.055,.052,.05,.032,.25,.88],[.17,.082,.074,.018,.1,.84],[.31,.099,.087,.008,.055,.93],[.51,.105,.094,.001,.045,.965],[.68,.106,.095,-.003,.04,.95],[.815,.101,.086,-.004,.07,.92],[.92,.078,.068,-.009,.18,.81],[.98,.044,.039,-.011,.32,.69],[1,.003,.003,-.011,.47,.55]];
+  const rows=[
+  [0,.009,.013,.058,.56,.65],[.025,.037,.043,.044,.4,.78],
+  [.09,.055,.059,.031,.29,.85],[.18,.069,.071,.014,.17,.86],
+  [.245,.082,.077,.004,.085,.91],[.302,.09,.08,.001,.048,.935],
+  [.35,.092,.081,.0,.036,.964],[.4,.095,.083,-.003,.035,.968],
+  [.47,.098,.085,-.006,.035,.972],[.56,.101,.087,-.007,.04,.97],
+  [.68,.103,.089,-.008,.04,.956],[.78,.1,.087,-.008,.068,.934],
+  [.86,.093,.081,-.01,.099,.897],[.93,.073,.064,-.013,.17,.81],
+  [.98,.04,.038,-.015,.3,.67],[1,.003,.003,-.015,.47,.55]];
   rows.forEach(([t,rx,rz,x0,L,R],j)=>{for(let i=0;i<N;i++){
-    const a=i*2*Math.PI/N,c=Math.cos(a),s=Math.sin(a),nose=.017*Math.exp(-(((t-.36)/.09)**2))*Math.max(0,c)**18;
-    verts.push(x0+c*rx+nose,-.127+t*(id==='iron'?.291:.276),s*rz);
+    const a=i*2*Math.PI/N,c=Math.cos(a),s=Math.sin(a),nose=.012*Math.exp(-(((t-.36)/.09)**2))*Math.max(0,c)**18;
+    verts.push(x0+c*rx+nose,-.126+t*(id==='iron'?.27:.255),s*rz);
     uv.push((left+(right-left)*(L+(R-L)*(.5+.5*c)))/w,1-(bottom-(bottom-top)*(.025+.95*t))/h);
     if(j){const k=(j-1)*N+i,l=(j-1)*N+(i+1)%N;idx.push(k,k+N,l,l,k+N,l+N)}
   }});

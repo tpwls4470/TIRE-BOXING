@@ -20,44 +20,81 @@ function loft(p,c,rows,n=16){
  return mesh(p,geos.get(key),c);
 }
 function limb(p,c,length,rows){return loft(p,c,rows.map(([t,a,b,x])=>[t*length,a,b,x]),12)}
+// Each chain has one indexed surface. Cross sections share the joint ring.
+function chain(parent,id,leg){
+ const rows=leg?[
+ [-.55,.105,280,385,16],[-.4,.097,301,387,16],[-.24,.086,317,388,14],[-.11,.069,333,388,12],[-.045,.065,340,388,12],[0,.066,344,388,12],[.055,.061,349,388,11],[.16,.068,362,383,12],[.29,.073,378,379,14],[.44,.066,394,376,12],[.63,.052,415,374,10],[.83,.038,438,373,8],[.94,.04,453,373,8],[1,.039,460,373,8],[1.08,.027,464,374,6]
+ ]:[
+ [-1.27,.012,91,375,3],[-1.23,.052,94,374,10],[-1.14,.082,100,373,15],[-1,.096,110,372,19],[-.86,.093,118,370,17],[-.72,.079,126,367,15],[-.56,.081,137,364,14],[-.42,.077,145,361,14],[-.28,.066,153,358,12],[-.12,.053,162,355,10],[-.045,.051,166,354,9],[0,.051,169,354,9],[.08,.052,174,353,9],[.2,.065,180,351,10],[.33,.064,188,351,10],[.52,.052,199,351,9],[.72,.041,211,351,8],[.93,.037,219,351,8]
+ ];
+ const n=20,geo=new THREE.BufferGeometry(),indices=[],points=new THREE.BufferAttribute(new Float32Array(rows.length*n*3),3);
+ geo.setAttribute('position',points);
+ for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){
+   const k=(j-1)*n+i,l=(j-1)*n+(i+1)%n;indices.push(k,l,k+n,l,l+n,k+n);
+ }
+ geo.setIndex(indices);
+ const skin=mesh(parent,geo,0xb77953);skin.frustumCulled=false;
+ FightSkin.dress(skin,id,(x,y,z,i)=>{
+   const [,,v,c,r]=rows[Math.floor(i/n)];
+   return [(c+r*Math.cos(i*2*Math.PI/n))/512,v/512]
+ });
+ const pos=skin.geometry.attributes.position;
+ const a=V(),b=V(),tangent=V(),across=V(),out=V(),center=V();
+ return (start,joint,end)=>{
+   a.subVectors(joint,start);b.subVectors(end,joint);
+   rows.forEach(([t,rad],j)=>{
+     center.copy(joint).addScaledVector(t<0?a:b,t);
+     tangent.copy(a).lerp(b,ease((t+.26)/.52)).normalize();
+     across.set(tangent.y,-tangent.x,0).normalize();
+     out.crossVectors(tangent,across);
+     if(leg)center.x-=.016*Math.exp(-(((t-.32)/.22)**2));
+     for(let i=0;i<n;i++){
+       const theta=i*2*Math.PI/n,h=rad*Math.cos(theta),d=rad*Math.sin(theta)*(leg?.91:.96);
+       pos.setXYZ(j*n+i,center.x+h*across.x+d*out.x,center.y+h*across.y+d*out.y,center.z+d*out.z);
+     }
+   });
+   pos.needsUpdate=true;skin.geometry.computeVertexNormals();
+ };
+}
 function build(parent,cd,side){
  const [skin,hair,cut,broad]=profiles[cd.id],band=side===1?0xdb283b:0x2672dc,black=0x171920;
  const root=group(parent);root.scale.setScalar(cd.scale);root.rotation.y=side===1?0:Math.PI;
- const pelvis=group(root),body=group(pelvis),head=group(body,.067,.713);
+ const pelvis=group(root),body=group(pelvis),head=group(body,.078,.724);
  const tex=(m,rows,plain=false)=>FightSkin.section(m,cd.id,rows,plain);
- const torso=loft(body,skin,[[-.035,.108,.14],[.055,.113,.14],[.13,.115,.133],[.205,.12,.14],[.275,.126,.153],[.342,.139,.175],[.403,.157,.195,.008],[.456,.148,.205],[.496,.123,.2],[.525,.107,.17],[.548,.095,.128],[.58,.078,.086,.009],[.649,.062,.062,.038]].map(([y,a,b,x])=>[y,a,b*broad,x]),24);
- tex(torso,[[-.035,390,16,204,.12],[.307,394,17,151,.141],[.649,379,10,86,.10]]);
- const neck=oval(body,skin,.038,.595,0,.069,.109,.068);
- FightSkin.dress(neck,cd.id,(x,y)=>[(379+x*7)/512,(79-y*8)/512]);
+ const torso=loft(body,skin,[[-.035,.108,.14],[.055,.113,.14],[.13,.115,.133],[.205,.12,.14],[.275,.126,.153],[.342,.139,.175],[.403,.157,.195,.008],[.456,.148,.205],[.496,.123,.2],[.525,.107,.17],[.55,.094,.132],[.568,.083,.108,.008],[.586,.074,.09,.018],[.606,.065,.073,.027],[.632,.06,.065,.036],[.675,.054,.058,.051]].map(([y,a,b,x])=>[y,a,b*broad,x]),24);
+ tex(torso,[[-.035,390,16,204,.12],[.307,394,17,151,.141],[.675,380,10,73,.10]]);
+ const color=[];
+ for(let i=0;i<torso.geometry.attributes.position.count;i++){
+   const y=torso.geometry.attributes.position.getY(i),k=1-.36*ease((y-.558)/.098);color.push(k,k,k);
+ }
+ torso.geometry.setAttribute("color",new THREE.Float32BufferAttribute(color,3));
+ torso.material=torso.material.clone();torso.material.vertexColors=true;
  FightSkin.head(head,cd.id,side);
  loft(pelvis,black,[[-.128,.115,.16],[-.055,.14,.18],[.046,.14,.167],[.06,.14,.167]]);
  loft(pelvis,band,[[.018,.144,.175],[.064,.144,.175]]);
  const limbs=[];
  for(let s of [-1,1]){
  const thigh=group(root),shin=group(root),foot=group(root),arm=group(body),fore=group(body),hand=group(body);
- limb(thigh,skin,.462,[[0,.077,.074],[.19,.088,.088],[.47,.108,.094],[.79,.114,.106],[1,.094,.087]]);
+ const legSurface=chain(root,cd.id,true),armSurface=chain(body,cd.id,false);
  limb(thigh,black,.462,[[.41,.12,.106],[.73,.132,.119],[1,.115,.106]]);
  limb(thigh,band,.462,[[.4,.121,.107],[.46,.123,.11]]);
  const stripe=oval(thigh,band,0,.316,s*.115,.018,.112,.01);stripe.rotation.z=.43;
- tex(thigh.children[0],[[0,388,16,345,.077],[.462,382,24,239,.115]]);
- tex(thigh.children[1],[[.189,384,25,282,.121],[.462,384,24,218,.125]],true);
- FightSkin.dress(oval(thigh,skin,.006,0,0,.075,.074,.07),cd.id,(x,y)=>[(388+x*11)/512,(344-y*11)/512]);
- limb(shin,skin,.446,[[0,.043,.039],[.18,.046,.044],[.4,.056,.056,-.008],[.67,.078,.069,-.016],[.81,.075,.068,-.012],[1,.063,.064]]);
- tex(shin.children[0],[[0,373,9,463,.045],[.223,375,16,405,.067],[.446,388,13,340,.063]]);
- oval(foot,skin,.056,-.036,0,.126,.042,.058);oval(foot,skin,.01,-.009,0,.064,.057,.048);
- for(let j=0;j<5;j++)oval(foot,skin,.165-.005*j,-.052,s*(j-2)*.021,.031,.021,.012);
- const shoulder=oval(arm,skin,0,0,0,.085,.10,.092);
- FightSkin.dress(shoulder,cd.id,(x,y)=>[(371+x*15)/512,(112-y*22)/512]);
- limb(arm,skin,.319,[[0,.076,.075],[.23,.084,.078],[.49,.079,.074],[.8,.054,.055],[1,.051,.051]]);
- tex(arm.children[1],[[0,371,14,113,.08],[.319,354,11,169,.06]]);
- FightSkin.dress(oval(fore,skin,0,0,0,.054,.055,.055),cd.id,(x,y)=>[(354+x*8)/512,(167-y*9)/512]);
- limb(fore,skin,.329,[[0,.052,.05],[.23,.069,.059],[.55,.055,.05],[.85,.039,.038],[1,.037,.038]]);
- tex(fore.children[1],[[0,354,10,167,.056],[.329,350,8,220,.044]]);
+ tex(thigh.children[0],[[.189,384,25,282,.121],[.462,384,24,218,.125]],true);
+ // Heel, arch and metatarsals share a single contoured upper.
+ const instep=loft(foot,skin,[[-.061,.009,.014,.04],[-.052,.03,.032,.042],[-.034,.05,.042,.026],[0,.058,.044,.018],[.031,.05,.045,.026],[.066,.032,.045,.039],[.109,.027,.054,.05],[.137,.023,.053,.054],[.155,.016,.043,.056]],20);
+ instep.rotation.z=-Math.PI/2;
+ FightSkin.dress(instep,cd.id,(x,y)=>[(375+y*28)/512,(463+x*200)/512]);
+ for(let j=0;j<5;j++){
+   const toe=oval(foot,skin,.16-.005*j,-.062,s*(j-2)*.019,.032-.002*j,.016-.001*j,.012-.0007*j);
+   FightSkin.dress(toe,cd.id,(x,y)=>[(382+x*3)/512,(476-y*2)/512]);
+ }
  limb(fore,0xece8de,.329,[[.68,.053,.05],[.93,.051,.049]]);
  limb(fore,band,.329,[[.85,.055,.054],[.95,.055,.053]]);
- oval(hand,black,.005,.006,0,.086,.084,.075);oval(hand,0x282b34,.043,.02,0,.055,.069,.078);
+ oval(hand,black,.005,.006,0,.076,.075,.069);
+ for(let j=0;j<4;j++)oval(hand,0x282931,.047,.045-j*.024,.002,.039,.022,.064);
+ oval(hand,0x34353c,.003,.016,s*.043,.059,.056,.029);
  oval(hand,black,.03,-.033,-s*.049,.051,.04,.038);oval(hand,band,.063,.045,0,.025,.014,.061);
- limbs.push({s,arm,fore,hand,thigh,shin,foot});
+ limbs.push({legSurface,armSurface,s,arm,fore,hand,thigh,shin,foot});
  }
  return {root,pelvis,body,head,limbs,cd,side,broad};
 }
@@ -77,10 +114,10 @@ function pose(m,f,op,t,intro){
  const x=-.47-advance*.39-entry+.062*amt-.039*wind-.055*hurt;
  const height=.867+.009*beat-.13*duck-.035*wind-.37*ko+(walk?.022*Math.sin(pace)**2:0);
  pelvis.position.set(x,height,shift*.42);pelvis.rotation.y=-lead*.12+(walk?lead*.105*Math.sin(pace):0);
- body.rotation.order='ZXY';body.rotation.z=-.125-.20*amt+.11*wind+.21*hurt-.36*duck+.78*ko;
+ body.rotation.order='ZXY';body.rotation.z=-.148-.18*amt+.11*wind+.21*hurt-.36*duck+.78*ko;
  body.rotation.x=shift+(roll?-.18:0);body.rotation.y=(walk?-lead*.19*Math.sin(pace):0)+.12*lead+(strike==='jab'?lead:-lead)*amt*.44;
- const target=(op.stats.scale*(1.58-(op.rig.currentPose==='duck'?.25:0)))/cd.scale;
- head.rotation.z=clamp(Math.atan2(target-height-.69,.76)-body.rotation.z-.06,-.44,.43);
+ const target=(op.stats.scale*(1.62-(op.rig.currentPose==='duck'?.25:0)))/cd.scale;
+ head.rotation.z=clamp(Math.atan2(target-height-.724,.76)-body.rotation.z+.04,-.34,.34);
  head.rotation.y=-body.rotation.y-pelvis.rotation.y-side*.085;head.rotation.x=-body.rotation.x*.6;
  root.updateMatrixWorld(true);
  for(const l of m.limbs){
@@ -101,7 +138,7 @@ function pose(m,f,op,t,intro){
  const maxY=Math.sqrt(Math.max(.001,.907**2-(hip.x-footPos.x)**2-(hip.z-footPos.z)**2))+footPos.y;
  if(hip.y>maxY){pelvis.position.y=Math.min(pelvis.position.y,maxY);hip.y=maxY;}
  const knee=joint(hip,footPos,.462,.446,V(1,0,s*.2));link(thigh,knee,hip);link(shin,footPos,knee);foot.position.copy(footPos);foot.rotation.y=-s*(front?.09:.48);
- const base=V(.006,.46,s*.202*m.broad),glove=V(front?.33:.24,.54+beat*.009,s*.126);
+ const base=V(.006,.449,s*.176*m.broad),glove=V(front?.33:.209,(front?.55:.557)+beat*.009,s*.126);
  if(walk){
   const lift=ease((u-.72)/.28);
   glove.lerp(V(.18+(front?1:-1)*.17*Math.cos(pace),.08+.04*Math.sin(pace),s*.23),1-lift);
@@ -116,7 +153,7 @@ function pose(m,f,op,t,intro){
  glove.x-=.1*wind;glove.lerp(dest,amt);
  }
  const elbow=joint(base,glove,.319,.329,V(-.28,-1,s*(strike==='hook'?.92:.24)));
- link(arm,base,elbow);link(fore,elbow,glove);hand.position.copy(glove);
+ l.armSurface(base,elbow,glove);l.legSurface(hip,knee,footPos);link(arm,base,elbow);link(fore,elbow,glove);hand.position.copy(glove);
  }
  root.updateMatrixWorld(true);
 }

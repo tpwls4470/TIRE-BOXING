@@ -10,7 +10,6 @@
     viper:   'assets/03_선수_프로필/바이퍼_프로필.webp',
   };
 
-  FightSkin.init(PORTRAITS);
   const FIGHTER_POSES_SRC = {
     volkan: { idle: 'assets/04_선수_동작_볼칸/볼칸_01_기본가드_idle.webp', jab: 'assets/04_선수_동작_볼칸/볼칸_02_잽_jab.webp', straight: 'assets/04_선수_동작_볼칸/볼칸_03_스트레이트_straight.webp', hook: 'assets/04_선수_동작_볼칸/볼칸_04_훅_hook.webp', uppercut: 'assets/04_선수_동작_볼칸/볼칸_05_어퍼컷_uppercut.webp', body: 'assets/04_선수_동작_볼칸/볼칸_06_바디_body.webp', duck: 'assets/04_선수_동작_볼칸/볼칸_07_더킹_duck.webp', parry: 'assets/04_선수_동작_볼칸/볼칸_08_패링_parry.webp', hurt: 'assets/04_선수_동작_볼칸/볼칸_09_피격_hurt.webp', ko: 'assets/04_선수_동작_볼칸/볼칸_10_KO_ko.webp', win: 'assets/04_선수_동작_볼칸/볼칸_11_승리_win.webp' },
     taepung: { idle: 'assets/05_선수_동작_태풍/태풍_01_기본가드_idle.webp', jab: 'assets/05_선수_동작_태풍/태풍_02_잽_jab.webp', straight: 'assets/05_선수_동작_태풍/태풍_03_스트레이트_straight.webp', hook: 'assets/05_선수_동작_태풍/태풍_04_훅_hook.webp', uppercut: 'assets/05_선수_동작_태풍/태풍_05_어퍼컷_uppercut.webp', body: 'assets/05_선수_동작_태풍/태풍_06_바디_body.webp', duck: 'assets/05_선수_동작_태풍/태풍_07_더킹_duck.webp', parry: 'assets/05_선수_동작_태풍/태풍_08_패링_parry.webp', hurt: 'assets/05_선수_동작_태풍/태풍_09_피격_hurt.webp', ko: 'assets/05_선수_동작_태풍/태풍_10_KO_ko.webp', win: 'assets/05_선수_동작_태풍/태풍_11_승리_win.webp' },
@@ -18,6 +17,7 @@
     guard: { idle: 'assets/07_선수_동작_가드/가드_01_기본가드_idle.webp', jab: 'assets/07_선수_동작_가드/가드_02_잽_jab.webp', straight: 'assets/07_선수_동작_가드/가드_03_스트레이트_straight.webp', hook: 'assets/07_선수_동작_가드/가드_04_훅_hook.webp', uppercut: 'assets/07_선수_동작_가드/가드_05_어퍼컷_uppercut.webp', body: 'assets/07_선수_동작_가드/가드_06_바디_body.webp', duck: 'assets/07_선수_동작_가드/가드_07_더킹_duck.webp', parry: 'assets/07_선수_동작_가드/가드_08_패링_parry.webp', hurt: 'assets/07_선수_동작_가드/가드_09_피격_hurt.webp', ko: 'assets/07_선수_동작_가드/가드_10_KO_ko.webp', win: 'assets/07_선수_동작_가드/가드_11_승리_win.webp' },
     viper: { idle: 'assets/08_선수_동작_바이퍼/바이퍼_01_기본가드_idle.webp', jab: 'assets/08_선수_동작_바이퍼/바이퍼_02_잽_jab.webp', straight: 'assets/08_선수_동작_바이퍼/바이퍼_03_스트레이트_straight.webp', hook: 'assets/08_선수_동작_바이퍼/바이퍼_04_훅_hook.webp', uppercut: 'assets/08_선수_동작_바이퍼/바이퍼_05_어퍼컷_uppercut.webp', body: 'assets/08_선수_동작_바이퍼/바이퍼_06_바디_body.webp', duck: 'assets/08_선수_동작_바이퍼/바이퍼_07_더킹_duck.webp', parry: 'assets/08_선수_동작_바이퍼/바이퍼_08_패링_parry.webp', hurt: 'assets/08_선수_동작_바이퍼/바이퍼_09_피격_hurt.webp', ko: 'assets/08_선수_동작_바이퍼/바이퍼_10_KO_ko.webp', win: 'assets/08_선수_동작_바이퍼/바이퍼_11_승리_win.webp' },
   };
+  const fightPhotos={...PORTRAITS,guard:FIGHTER_POSES_SRC.guard.idle};FightSkin.init(fightPhotos);
   const REF_SRC = 'assets/02_심판/심판.webp';
 
   const ROSTER = [
@@ -447,12 +447,42 @@
     if(!poster.clientWidth)return;
     const scale=Math.min(devicePixelRatio||1,1.6);
     poster.width=poster.clientWidth*scale;poster.height=poster.clientHeight*scale;
-    stage(poster.getContext('2d'),poster.width,poster.height,true);
+    const g=poster.getContext('2d'),w=poster.width,h=poster.height;
+    const arena=getCompatImage(arenaURL);
+    if(!arena.naturalWidth)return;
+    const z=Math.max(w/arena.width,h/arena.height);
+    g.drawImage(arena,(w-z*arena.width)/2,(h-z*arena.height)/2,z*arena.width,z*arena.height);
+    const titleBottom=document.querySelector('.hero-korean').getBoundingClientRect().bottom-poster.getBoundingClientRect().top;
+    const floor=h*.776,H=Math.min(w*.94,(floor-titleBottom*scale-h*.024)/1.05,h*.61);
+    if(H<=0)return;
+    g.translate(w/2,floor);
+    const R=H*.258;
+    Ringside.shade(g,0,.04*H,R*1.55,R*.57);
+    const ring=document.createElement('canvas');ring.width=Math.ceil(2.4*R);ring.height=Math.ceil(1.5*R);
+    const lens=new THREE.OrthographicCamera(-.6,.6,.375,-.375,.001,30);
+    lens.position.set(0,1.65,4);lens.lookAt(0,.17,.05);
+    drawBout3D(ring.getContext('2d'),lens,[tire,redArc,blueArc,rubber],1.5);
+    const rim=front=>{
+      g.save();g.beginPath();g.rect(-R*1.25,Math.floor(-.026*R+h*.776)-h*.776,R*2.5,(front?1:-1)*R);g.clip();
+      g.drawImage(ring,-1.2*R,-.75*R,2.4*R,1.5*R);g.restore()
+    };
+    g.drawImage(ring,-1.2*R,-.75*R,2.4*R,1.5*R);
+    for(const rig of [p1Rig,p2Rig]){
+      const {id,scale:k}=rig.charData,img=getCompatImage(fightPhotos[id]);
+      if(!img.naturalWidth)continue;
+      const [ax,ay]={volkan:[.754,.968],taepung:[.79,.974],iron:[.744,.974],viper:[.69,.955],guard:[.604,.91]}[id];
+      const height=H*k*(id==="guard"?1.075:1),width=height*img.width/img.height,x=-H*.117-width*ax,y=-height*ay;
+      g.save();g.scale(rig.facing,1);
+      Ringside.shade(g,x+(id==="guard"?.32:.128)*width,y+(id==="guard"?.96:.99)*height,H*.143,H*.026);
+      Ringside.shade(g,-H*.095,0,H*.099,H*.025);
+      g.drawImage(img,x,y,width,height);g.restore();
+    }
+    rim(true);
   }
   window.addEventListener('skinready',paintPoster);
   new ResizeObserver(paintPoster).observe(poster);
   getCompatImage(arenaURL).addEventListener('load',paintPoster);
-  Object.values(FIGHTER_POSES_SRC).forEach(t=>getCompatImage(t.idle).addEventListener('load',paintPoster));
+  Object.values(fightPhotos).forEach(t=>getCompatImage(t).addEventListener('load',paintPoster));
   // ==================== OBJECT POOLS (SPIKY IMPACT STARBURST & SWEAT STREAKS) ====================
   function makeImpactBurstTex() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
