@@ -1,0 +1,75 @@
+#overlay-start{--red:#f3424d;--blue:#4e9dff;--gold:#eec276;--line:#ffffff21;background:#090b10;color:#f7f7f8}
+.champ-shell{max-width:1800px;padding:0 3.3vw}
+.champ-nav{height:76px;border-color:var(--line)}
+.tire-wordmark,.brand strong,.nav-btn{color:white}
+.tire-letter img{filter:brightness(1.8)}
+.brand small{color:#a4a8b2}
+.brand>div,.nav-btn{border-color:#ffffff30}
+.nav-btn:hover{color:#111}
+#rank-badge-home{color:var(--gold)!important;border:none;background:none}
+.champ-grid{grid-template-columns:minmax(0,1.52fr) minmax(450px,1fr);margin:0;gap:0;min-height:calc(100svh - 76px)}
+.match-hero{height:auto;min-height:660px;margin-left:-3.3vw;background:#07090d}
+#faceoff,.hero-tone{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero-tone{z-index:1;background:linear-gradient(#040509ba,transparent 29%,transparent 77%,#06080e 99%),linear-gradient(90deg,#080a0e22,transparent 65%,#090b10a6)}
+.hero-top{justify-content:center;padding:3.8vh 0 0}
+.main-event{color:#f2ce8c;letter-spacing:.31em;background:none;font-size:11px;padding:0;text-shadow:0 2px 6px #000}
+.hero-title{top:calc(3.8vh + 19px);left:0;right:0;text-align:center}
+.hero-title h1{font-size:clamp(48px,5.8vw,96px)!important;line-height:1;letter-spacing:-.065em;text-shadow:0 4px 20px #000}
+.hero-title h1 span{color:#eec276}
+.hero-korean{font-size:14px;font-weight:750;letter-spacing:.13em;margin-top:5px;text-shadow:0 2px 6px black}
+.fight-matchup{position:absolute;bottom:5.5%;left:8%;right:8%;height:auto;padding:0;background:none;border:0}
+.fight-matchup img,.rule-icon,.rule-band p,.champ-footer,.section-kicker,#render-mode-label,.foot-lock-note{display:none!important}
+.fight-matchup strong{font-size:clamp(24px,2.7vw,48px);text-shadow:0 2px 8px #000}
+.fight-matchup small{font-size:11px;letter-spacing:.16em;text-shadow:0 1px 5px #000}
+.match-red{border-left:4px solid var(--red);padding-left:14px}
+.match-blue{border-right:4px solid var(--blue);padding-right:14px}
+.match-vs{font:italic 950 32px Arial;color:#f6d99b}
+.rule-band{bottom:1.8%;height:auto;min-height:0;background:none;border:0;padding:0;justify-content:center}
+.rule-band strong{font-size:13px;color:#d1d4dc;font-weight:500}
+.fight-setup{padding:clamp(20px,3.2vh,42px) 0 24px 3vw;gap:clamp(11px,1.7vh,22px);justify-content:center}
+.setup-title h2{font-size:26px}
+.round-tag{border:none;color:#b8bdc6}
+.mode-switch{padding:0;background:#171b24;border:1px solid #30343f;gap:0}
+#mode-solo,#mode-friend{color:#adb3bf!important;padding:10px!important}
+#mode-solo[aria-pressed=true],#mode-friend[aria-pressed=true]{background:#f0f1f4!important;color:#101116!important}
+.corner-card{background:#15181f;border-color:#333743;padding:12px;color:white}
+.corner-card.selected-corner{background:linear-gradient(120deg,color-mix(in srgb,var(--corner) 14%,#11141b),#101319);outline-width:1px}
+.corner-card input{border-color:#ffffff25;color:white;font-size:21px}
+.stance-pair button{background:#0c0f15;color:#9ca6b9;border-color:#292f3a}
+.stance-pair button.active{color:white!important;background:#343b48!important;border-color:#576070!important}
+#pick-instruction{color:#b1b8c6}
+#roster-grid button.char-card{background:#161a22!important;border:1px solid #323743!important;padding:0!important}
+#roster-grid button.char-card>div:nth-child(2){background:linear-gradient(150deg,#454b57,#161922)!important;aspect-ratio:1/1.03!important;align-items:flex-start}
+#roster-grid button.char-card img{max-width:none;width:142%;height:auto;transform:translateY(-4%)}
+#roster-grid button.char-card>div:nth-child(3){color:white!important}
+#roster-grid button.char-card>div:nth-child(4){color:#a5adbc!important;margin-bottom:9px!important}
+#roster-grid button.char-card.active-p1{border-color:var(--red)!important}
+#roster-grid button.char-card.active-p2{border-color:var(--blue)!important}
+#roster-grid button.char-card.active-p1>div:nth-child(2){background:linear-gradient(130deg,#9c272e,#30151b)!important}
+#roster-grid button.char-card.active-p2>div:nth-child(2){background:linear-gradient(130deg,#205ca8,#14223b)!important}
+.fighter-stats{padding:10px 0 0;border:none}
+.fighter-stats>div>div:first-child{color:#b8becb!important}
+.fighter-stats span:last-child{color:white!important}
+.fighter-stats>div>div:last-child{background:#30343d}
+.fighter-stats>div>div:last-child>div{background:#efc983!important}
+.fight-actions{border-top:1px solid var(--line);padding-top:16px;justify-content:space-evenly}
+.key-hint{color:#bcc1cc;gap:9px}
+.key-hint b{background:#1b2029;color:#fff;border-color:#3b414e}
+.tire-fight-button{filter:drop-shadow(0 5px 14px #ec233333)}
+body>header{padding:2vh 4vw 0!important;background:linear-gradient(#020308bc,transparent)}
+body>header>div:first-child{background:transparent;border:0;box-shadow:none;padding:0;max-width:1220px;gap:12px!important}
+body>header>div:first-child>.flex-1{background:linear-gradient(#080a10ef,#0d1018d6);padding:10px 14px;border-top:2px solid #f03846;box-shadow:0 7px 18px #0004}
+body>header>div:first-child>.flex-1:last-child{border-color:#358bff}
+body>header .panel-solid{background:#090c13e8;border-color:#ffffff2a}
+body>header .relative.h-6{height:20px}
+body>header .mt-2.h-2{height:4px}
+body>header #timer-display{font:900 34px/1 Arial!important}
+body>footer .panel-solid{background:#080b12e8!important;border:1px solid #ffffff30!important;backdrop-filter:blur(12px);border-radius:8px!important}
+body>footer .ctrl-btn{background:#191f2b!important;border-color:#ffffff30!important;height:37px!important}
+body>footer .ctrl-btn:active,body>footer .ctrl-btn.pressed{background:#90402c!important}
+@media(max-width:940px){.champ-grid{grid-template-columns:1fr}.match-hero{height:78svh;min-height:520px;margin:0 -3.3vw}.fight-setup{padding:24px 0}.hero-top{padding-top:23px}.hero-title{top:44px}.hero-title h1{font-size:54px!important}.hero-korean{font-size:12px}.champ-nav{height:66px}.brand>div{display:none}}
+@media(max-width:570px){#rank-badge-home{display:none}.match-hero{height:116vw;min-height:415px;max-height:600px}.hero-title h1{font-size:40px!important}.hero-korean{font-size:10px}.main-event{font-size:9px}.rule-band strong{font-size:11px}.fight-matchup{bottom:7%}.fight-matchup small{font-size:9px}.corner-card{padding:8px}.stance-pair button{font-size:10px!important}.fighter-stats{gap:8px}.fighter-stats>div>div:first-child{font-size:11px!important}body>header>div:first-child>.flex-1{padding:5px}body>header .flex-1 .shrink-0 span:first-child{display:none}body>header #timer-display{font-size:20px!important}body>header .panel-solid{padding:4px!important}body>header .pointer-events-auto{gap:3px}}
+#roster-grid button.char-card.active-p1,#roster-grid button.char-card.active-p2{background:#171d27!important}
+body>footer .ctrl-btn span:not(.kbd-pill){font-size:12px!important;line-height:1.1}
+body>footer .ctrl-btn{height:42px!important}
+@media(max-width:570px){body>footer .ctrl-btn{height:33px!important}}

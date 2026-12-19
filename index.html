@@ -129,7 +129,7 @@
     input[type="text"] { user-select: text; -webkit-user-select: text; }
   </style>
   <link rel="stylesheet" href="championship.css">
-</head>
+<link rel="stylesheet" href="ringside.css"></head>
 <body class="relative w-screen h-screen overflow-hidden">
 
   <canvas id="game-canvas"></canvas>
@@ -318,10 +318,10 @@
       </nav>
       <main class="champ-grid">
         <section class="match-hero" aria-label="챔피언 결정전 대진">
-          <div class="hero-image"></div><div class="hero-tone"></div>
-          <div class="hero-top"><span class="main-event">MAIN EVENT</span><span class="hero-league">TFC CHAMPIONSHIP</span></div>
-          <div class="hero-title"><h1>ONE TIRE. <span>ONE TITLE.</span></h1><div class="hero-korean">한 타이어, 단 한 명의 챔피언.</div></div>
-          <div class="rule-band"><span class="rule-icon"><span></span></span><div><strong>한 발은 반드시 타이어 안에.</strong><p>발을 빼는 순간 실격. 그 자리에서 승부를 끝내라.</p></div></div>
+          <canvas id="faceoff"></canvas><div class="hero-tone"></div>
+          <div class="hero-top"><span class="main-event">WORLD CHAMPIONSHIP</span><span class="hero-league"></span></div>
+          <div class="hero-title"><h1>TITLE <span>FIGHT</span></h1><div class="hero-korean">타이어 파이트 챔피언 결정전</div></div>
+          <div class="rule-band"><span class="rule-icon"><span></span></span><div><strong>한 타이어에 한 발씩, 발을 빼면 실격</strong><p></p></div></div>
           <div class="fight-matchup">
             <div class="match-red"><img id="hero-red" src="assets/03_선수_프로필/볼칸_프로필.webp" alt=""><div><small>RED CORNER</small><strong id="hero-red-name">볼칸</strong></div></div>
             <span class="match-vs">VS</span>
@@ -329,7 +329,7 @@
           </div>
         </section>
         <section class="fight-setup">
-          <div class="setup-title"><div><p class="section-kicker">MATCH SETUP</p><h2>타이틀 매치 준비</h2></div><span class="round-tag">20초 · 1 라운드 <span id="render-mode-label"></span></span></div>
+          <div class="setup-title"><div><p class="section-kicker">MATCH SETUP</p><h2>대진 설정</h2></div><span class="round-tag">20초 · 1 라운드 <span id="render-mode-label"></span></span></div>
           <div class="mode-switch"><button id="mode-solo" class="mode-card" aria-pressed="true">솔로 랭크</button><button id="mode-friend" class="mode-card" aria-pressed="false">친구 대전</button></div>
           <div class="corner-grid">
             <div id="p1-box" class="corner-card red-corner selected-corner">
@@ -530,6 +530,7 @@
   </div>
 
 <script src="foot-anchors.js"></script>
+<script src="ringside.js"></script>
 <script src="game-1.js"></script>
 </body>
 </html>
