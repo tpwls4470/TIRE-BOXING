@@ -278,16 +278,16 @@
   try {
     renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,alpha:false,failIfMajorPerformanceCaveat:false});
     renderer.shadowMap.enabled=false;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
-    renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+    renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
   } catch (error) {
     useWebGL=false;
     const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
     const ctx=canvas.getContext('2d',{alpha:false});
     renderer={setPixelRatio(){},setSize(w,h){const r=Math.min(1,1152/w,820/h);canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);},render(){drawCompatibility(ctx);}};
-    console.info('WebGL unavailable; enabling compatible 2D match rendering.');
+    console.info('WebGL unavailable; using software 3D rasterization.');
   }
   const performanceLabel=document.getElementById('render-mode-label');
-  if(performanceLabel){performanceLabel.textContent=useWebGL?'실사 아레나':'2D 호환 모드';performanceLabel.title=useWebGL?'실제 선수 이미지와 3D 경기장 결합':'이 브라우저가 WebGL을 지원하지 않아 이미지 기반 호환 모드로 실행합니다.';}
+  if(performanceLabel){performanceLabel.textContent=useWebGL?'실사 아레나':'소프트웨어 3D';performanceLabel.title=useWebGL?'3D 관절 모델':'이 브라우저가 WebGL을 지원하지 않아 CPU로 모델을 렌더링합니다.';}
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x232329);
   scene.fog = new THREE.FogExp2(0x232329, 0.025);
@@ -352,6 +352,9 @@
   const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(.082,.019,.047),new THREE.MeshBasicMaterial({color:0x191a1d,toneMapped:false}),36);
   const treadObj=new THREE.Object3D();for(let i=0;i<36;i++){const a=i*Math.PI*2/36;treadObj.position.set(Math.cos(a)*.39,.208,.05+Math.sin(a)*.39);treadObj.rotation.set(0,-a,0);treadObj.updateMatrix();tread.setMatrixAt(i,treadObj.matrix);}scene.add(tread);
 
+  const rubber=new THREE.Group();scene.add(rubber);
+  const lugGeo=new THREE.BoxGeometry(.033,.105,.024),lugMat=new THREE.MeshBasicMaterial({color:0x15171c,toneMapped:false});
+  for(let i=0;i<72;i++){const a=i*Math.PI/36,m=new THREE.Mesh(lugGeo,lugMat);m.position.set(Math.cos(a)*.49,.114,.05+Math.sin(a)*.49);m.rotation.y=-a;m.rotation.x=i%2?.15:-.15;rubber.add(m)}
   const redArc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 5, 16, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
   redArc.rotation.x = Math.PI/2; redArc.rotation.z = Math.PI*0.55; redArc.position.set(0, 0.225, 0.05); scene.add(redArc);
   const blueArc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 5, 16, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
@@ -381,23 +384,17 @@
     const root=new THREE.Group();root.position.set(xPos,0,.14);addShadow(root,0,.68);scene.add(root);
     const anchor=new THREE.Group();anchor.position.set(-facing*.125,.012,TIRE_CENTER_Z);scene.add(anchor);
     const photoMat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.045,side:THREE.DoubleSide,toneMapped:false,depthWrite:true});
-    const plane=new THREE.Mesh(new THREE.PlaneGeometry(1,1,72,96),photoMat);anchor.add(plane);
+    const plane=new THREE.Group();
     const sprite=new THREE.Group(); // animation channels kept separate from the foot pivot
     const cue=()=>new THREE.Mesh(new THREE.RingGeometry(.18,.34,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0}));
     return {
       root,anchor,plane,sprite,mat:photoMat,punchArc:cue(),shieldRing:cue(),parryArc:cue(),facing,baseX:xPos,currentPose:'idle',visualPose:'idle',charData:ROSTER[0],stance:'right',
       setPose(pose){this.currentPose=pose;},
-      applyCharacter(cd,stance){if(!cd)return;this.charData=cd;this.stance=stance||cd.stance;this.visualPose='idle';const src=FIGHTER_POSES_SRC[cd.id];if(src){if(useWebGL)Object.values(src).forEach(photoTexture);this.photoPose('idle');}},
-      photoPose(pose){
-        const id=this.charData.id,src=FIGHTER_POSES_SRC[id]||FIGHTER_POSES_SRC.volkan;
-        this.visualPose=src[pose]?pose:'idle';const f=footInfo(id,this.visualPose);
-        if(useWebGL){const tx=photoTexture(src[this.visualPose]);if(this.mat.map!==tx){this.mat.map=tx;this.mat.needsUpdate=true;}}
-        const height=2.04*(this.charData.scale||1),width=height*f[2];
-        this.plane.scale.set(this.facing*width,height,1);
-        this.plane.position.set(this.facing*(.5-f[0])*width,((f[3]||f[1])-.5)*height,0);
+      applyCharacter(cd,stance){if(!cd)return;this.charData=cd;this.stance=stance||cd.stance;
+        if(this.model?.cd!==cd){if(this.model)scene.remove(this.model.root);this.model=TitleBout.build(scene,cd,facing);}
       },
       _hv:new THREE.Vector3(),_cv:new THREE.Vector3(),_bv:new THREE.Vector3(),_fv:new THREE.Vector3(),
-      getHeadWorld(){const d=footInfo(this.charData.id,this.currentPose),h=2.04*this.charData.scale;return this._hv.set(this.anchor.position.x+facing*(d[6]-d[0]+.04)*h*d[2],(d[3]-d[7]-.015)*h,.16);},
+      getHeadWorld(){return this.model.head.getWorldPosition(this._hv);},
       getChinWorld(){this._cv.copy(this.getHeadWorld());this._cv.y-=.082;return this._cv;},
       getBodyWorld(){return this._bv.set(this.root.position.x+facing*.05,this.root.position.y+1.02*this.charData.scale,.19);},
       getFistWorld(m){return this._fv.set(this.root.position.x+facing*.49,this.root.position.y+(m==='body'?1.03:1.47),.17);}
@@ -423,27 +420,25 @@
       const cw=crowd.naturalWidth*scale,ch=crowd.naturalHeight*scale;
       ctx.drawImage(crowd,(w-cw)/2+(home?0:Math.sin(animClock*.55)*w*.009),(h-ch)/2,cw,ch);
     }
-    const red=home?ROSTER.find(x=>x.id===p1PickId):p1.stats,blue=home?ROSTER.find(x=>x.id===p2PickId):p2.stats;
-    const size=Math.min(h*(home?.635:.635)*zoom,w*.86),cy=h*(home?.803:.795),rad=size*.237;
-    if(!home){
-      const ref=getCompatImage(REF_SRC),rh=size*.69,rw=rh*.72;
-      const x=w*.5+size*.49;
-      Ringside.shade(ctx,x,h*.655,rw*.4,rh*.04);
-      if(ref.naturalWidth)ctx.drawImage(ref,x-rw/2,h*.66-rh,rw,rh);
+    const cam=home?new THREE.PerspectiveCamera(39,w/h,.05,60):camera;
+    if(home){
+      cam.position.set(.32,1.48,Math.max(4.26,3.06*h/w));cam.lookAt(0,.91,0);
+      const a={rig:p1Rig,stats:p1Rig.charData,stance:p1Stance},b={rig:p2Rig,stats:p2Rig.charData,stance:p2Stance};
+      p1Rig.currentPose=p2Rig.currentPose='idle';
+      TitleBout.pose(p1Rig.model,a,b,0,10);TitleBout.pose(p2Rig.model,b,a,0,10);
     }
-    Ringside.tire(ctx,w/2,cy,rad,false);
-    function draw(ch,other,side,f){
-      const pose=home?'idle':f.rig.visualPose,info=footInfo(ch.id,pose),im=getCompatImage(FIGHTER_POSES_SRC[ch.id][pose]);
-      if(!im.naturalWidth)return;
-      const ih=size*ch.scale,iw=ih*info[2],x=w*.5-side*rad*.265;
-      const otherInfo=footInfo(other.id,'idle');
-      const angle=home?Math.max(-.32,Math.min(.29,Math.atan2((info[3]-info[7])*ch.scale-(otherInfo[3]-otherInfo[7])*other.scale,.39)*.73-.1)):f.rig.gaze;
-      const cut=Ringside.face(im,info,angle);
-      Ringside.shade(ctx,x-side*size*.19,cy+size*.012,size*.29,size*.038);
-      ctx.save();ctx.translate(x,cy+size*.012);ctx.scale(side,1);
-      ctx.drawImage(cut,-info[0]*iw,-info[3]*ih,iw,ih);ctx.restore();
+    cam.updateMatrixWorld(true);
+    const project=v=>{v.project(cam);return [(v.x+1)*w/2,(1-v.y)*h/2]};
+    const center=project(new THREE.Vector3(0,0,.05)),r=Math.abs(project(new THREE.Vector3(.5,0,.05))[0]-center[0]);
+    if(!home&&phase!=='walkin'){
+      const im=getCompatImage(REF_SRC),rh=h*.425;
+      if(im.naturalWidth)ctx.drawImage(im,w*.5+r*1.95-rh*.36,h*.66-rh,rh*.72,rh);
     }
-    draw(red,blue,1,p1);draw(blue,red,-1,p2);Ringside.tire(ctx,w/2,cy,rad,true);
+    Ringside.shade(ctx,...center,r*1.35,r*.47);
+    for(const rig of [p1Rig,p2Rig])for(const l of rig.model.limbs){
+     const foot=l.foot.getWorldPosition(new THREE.Vector3());foot.y=0;Ringside.shade(ctx,...project(foot),r*.49,r*.13);
+    }
+    drawBout3D(ctx,cam,[p1Rig.model.root,p2Rig.model.root,tire,redArc,blueArc,rubber],home?1.3:.97);
   }
   function drawCompatibility(ctx){stage(ctx,canvas.width,canvas.height)}
   const poster=document.getElementById('faceoff');
@@ -635,7 +630,6 @@
     ].map(it => `<div><div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>${it.label}</span><span class="font-bold text-white">${it.val}</span></div><div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${it.col}" style="width:${it.val}%"></div></div></div>`).join('');
   }
   function renderRoster() {
-    paintPoster();
     el.rosterGrid.innerHTML = ROSTER.map(ch => {
       const isP1 = ch.id === p1PickId, isP2 = ch.id === p2PickId;
       const cls = isP1 ? 'active-p1 border-red-500' : (isP2 ? 'active-p2 border-blue-500' : 'border-white/15 bg-white/5 hover:bg-white/10');
@@ -654,6 +648,7 @@
       });
     });
     p1Rig.applyCharacter(ROSTER.find(r => r.id === p1PickId), p1Stance); p2Rig.applyCharacter(ROSTER.find(r => r.id === p2PickId), p2Stance);
+    paintPoster();
     el.pickInstruction.textContent = pickingSide === 'p1' ? '레드 코너 선수 선택' : `${mode === 'solo' ? '상대 CPU' : 'P2'} 파이터를 선택하세요 (5명)`;
     renderStatSummary();
     const red=ROSTER.find(r=>r.id===p1PickId),blue=ROSTER.find(r=>r.id===p2PickId);
@@ -829,18 +824,46 @@
     timeLeft = 20.0; lastSecInt = 20; hitstopTimer = 0; screenShake = 0; winnerRef = null; raiseHand = false; heldKeys.clear(); refBeam.material.opacity = 0;
     el.overlayStart.classList.add('hidden'); el.overlayPause.classList.add('hidden'); el.overlayResult.classList.add('hidden');
     el.mcBanner.classList.add('hidden'); el.btnPause.classList.add('hidden'); el.overlayCountdown.classList.remove('hidden');
-    phase = 'countdown'; AudioFX.syncBGM(); syncHUD(true);
-    if(!useWebGL){[p1,p2].forEach(f=>Object.values(FIGHTER_POSES_SRC[f.charId]).forEach(getCompatImage));getCompatImage(REF_SRC);}
-    playAnnouncer('countdown');
-    const seq = [5, 4, 3, 2, 1, 'FIGHT!']; let idx = 0;
-    const step = () => {
-      if (phase !== 'countdown') return;
-      const val = seq[idx++]; el.countdownNum.textContent = val; el.countdownNum.classList.remove('count-pop'); void el.countdownNum.offsetWidth; el.countdownNum.classList.add('count-pop');
-      if (typeof val === 'number') { el.countdownNum.style.color = val <= 2 ? '#ef4444' : '#fde047'; AudioFX.countdownTick(val); setTimeout(step, 1400); }
-      else { el.countdownNum.style.color = '#ffffff'; AudioFX.bell(1); AudioFX.crowdCheer(1.2); crowdExcite = 0.9; setTimeout(() => { el.overlayCountdown.classList.add('hidden'); el.btnPause.classList.remove('hidden'); phase = 'playing'; }, 900); }
-    };
-    step();
+    phase='walkin';syncHUD(true);AudioFX.stopBGM();el.overlayCountdown.classList.add('hidden');
+    introTime=0;lastShot=-1;walkin.hidden=false;document.body.classList.add('cinematic');
+    shot(0);AudioFX.crowdCheer(3.6);
   }
+  const walkin=document.getElementById('walkin'),stands=document.getElementById('stands'),shotName=document.getElementById('shotname'),fans=document.getElementById('fans');
+  let introTime=10,lastShot=-1;
+  const roar=getCompatImage('assets/arena/roar.webp');
+  function shot(n){
+    if(n===lastShot)return;lastShot=n;stands.hidden=n!==0;
+    shotName.textContent=['챔피언 결정전',p1.name+'   VS   '+p2.name,'한 발씩 타이어 안으로'][n];
+    if(n===1)AudioFX.crowdCheer(2.8);
+    if(n===2)AudioFX.whoosh(220);
+  }
+  function cheer(t){
+    const w=innerWidth,h=innerHeight;
+    if(fans.width!==w||fans.height!==h){fans.width=w;fans.height=h}
+    const g=fans.getContext('2d');g.clearRect(0,0,w,h);
+    for(let i=0;i<12;i++){
+      const x=(i+.3)*w/11.6,y=h*(1.01+.04*Math.sin(i*7)+.022*Math.sin(8*t+i)),r=Math.min(w/23,h*.077);
+      g.fillStyle=g.strokeStyle=i%2?'#0b0f19':'#11141c';g.lineCap='round';
+      g.beginPath();g.ellipse(x,y,r*.66,r*.83,0,0,7);g.fill();
+      g.beginPath();g.ellipse(x,y+r*1.65,r*1.58,r*1.37,0,0,7);g.fill();
+      for(let s of [-1,1]){
+        const a=t*(5+i%3)+i*2+s*.6,ex=x+s*r*(1.23+.31*Math.sin(a)),ey=y-r*(.41+.34*Math.cos(a));
+        const fx=ex+s*r*.66*Math.sin(a*.7),fy=ey-r*(1.25+.31*Math.sin(a));
+        g.lineWidth=r*.36;g.beginPath();g.moveTo(x+s*r*.93,y+r*.94);g.lineTo(ex,ey);g.lineTo(fx,fy);g.stroke();
+        g.beginPath();g.ellipse(fx,fy,r*.29,r*.38,s*.4,0,7);g.fill();
+      }
+    }
+  }
+  function openBell(){
+   if(phase!=='walkin')return;
+   introTime=10;walkin.hidden=true;document.body.classList.remove('cinematic');phase='countdown';AudioFX.syncBGM();
+   curCamPos.copy(camModes[camIndex].pos);curCamTarget.copy(camModes[camIndex].target);
+   el.overlayCountdown.classList.remove('hidden');el.countdownNum.textContent='FIGHT!';el.countdownNum.style.color='white';
+   AudioFX.bell(1);AudioFX.crowdCheer(1.6);
+   setTimeout(()=>{if(phase==='countdown'){el.overlayCountdown.classList.add('hidden');el.btnPause.classList.remove('hidden');phase='playing';}},850);
+  }
+  document.getElementById('skip-in').onclick=openBell;
+  window.addEventListener('keydown',e=>{if(phase==='walkin'&&e.code==='Escape')openBell()});
   function beginCeremony(reason, koWinner) {
     phase = 'ceremony'; AudioFX.stopBGM(); ceremonyTimer = 0; raiseHand = false; el.btnPause.classList.add('hidden'); heldKeys.clear();
     p1.dodgeHold = null; p2.dodgeHold = null; p1.weaveActive = null; p2.weaveActive = null;
@@ -1147,32 +1170,15 @@
 
   let lastTs = 0;
   let renderQuality=Math.min(window.devicePixelRatio||1,1.25), frameSum=0, frameCount=0, qualitySample=0;
-  function updatePhoto(f,dt){
-    const r=f.rig;let pose=r.currentPose;
-    if(f.attack&&pose===f.attack){
-      const m=MOVES[f.attack],w=m.windup/f.speedMult,a=m.active/f.speedMult,rec=m.recover/f.speedMult,t=f.atkTime;
-      if(t<w*.72)pose=f.attack==='uppercut'?'duck':'idle';
-      else if(t>w+a+rec*.62)pose='idle';
+  function moveModel(f,opp,dt){
+    let reach=0,coil=0;
+    if(f.attack){
+      const m=MOVES[f.attack],t=f.atkTime*f.speedMult;
+      if(t<m.windup)coil=Math.sin(t/m.windup*Math.PI*.75);
+      else {const k=(t-m.windup)/m.active;reach=k<.38?Math.sin(k/.38*Math.PI*.5):Math.max(0,1-(k-.38)/.96); }
     }
-    r.photoPose(pose);
-    const breath=Math.sin(animClock*4.1+(f.id==='p1'?0:1.4));
-    // Keep the pivot exactly on the inside foot; lean and breathing affect only above the sole.
-    r.anchor.rotation.z=0;r.anchor.scale.y=1;
-    const info=footInfo(f.charId,pose),height=r.plane.scale.y,width=Math.abs(r.plane.scale.x);
-    const positions=r.plane.geometry.attributes.position;
-    const opponent=f===p1?p2:p1;
-    let lean=(r.root.position.x-r.baseX)*.40+breath*.004;
-    let lift=pose==='idle'?breath*.004:0;
-    if(f.attack&&pose===f.attack){
-      const move=MOVES[f.attack],t=f.atkTime,wind=move.windup/f.speedMult,active=move.active/f.speedMult;
-      const envelope=t<wind?Math.max(0,(t/wind-.65)/.35):t<wind+active?1:Math.max(0,1-(t-wind-active)/(move.recover/f.speedMult));
-      const gloveX=r.anchor.position.x+r.facing*((info[4]||.85)-info[0])*width;
-      const gloveY=r.anchor.position.y+((info[3]||info[1])-(info[5]||.30))*height;
-      const rival=opponent.rig, target=move.type==='body'?rival.getBodyWorld():move.type==='upper'?rival.getChinWorld():rival.getHeadWorld();
-      lean=Math.max(-.32,Math.min(.32,target.x-gloveX))*envelope;
-      lift=Math.max(-.14,Math.min(.14,target.y-gloveY))*envelope;
-    }
-    if(useWebGL)Ringside.shape(r,info,lean,lift);
+    f.extension=reach;f.wind=coil;
+    TitleBout.pose(f.rig.model,f,opp,animClock,introTime);
   }
   function insideTire(r){
     const p=r.anchor.position;return Math.hypot(p.x,p.z-TIRE_CENTER_Z)<TIRE_INNER_RADIUS && Math.abs(p.y-.012)<.055;
@@ -1184,6 +1190,11 @@
     if (phase === 'paused') return;
     // Menu is fully DOM-based; do not burn GPU while configuring a match.
     if(phase==='menu')return;
+    if(phase==='walkin'){
+      introTime+=elapsed;
+      if(introTime>=9)openBell();
+      else{shot(Math.floor(introTime/3));if(introTime<3){cheer(introTime);return}}
+    }
     if(phase==='playing'&&rawDt>0){frameSum+=elapsed;frameCount++;qualitySample+=elapsed;
       if(qualitySample>2.5){const avg=frameSum/frameCount;if(avg>.024&&renderQuality>.72){renderQuality=Math.max(.7,renderQuality-.12);renderer.setPixelRatio(renderQuality);resize();}
         else if(avg<.0178&&renderQuality<Math.min(window.devicePixelRatio||1,1.25)){renderQuality=Math.min(Math.min(window.devicePixelRatio||1,1.25),renderQuality+.04);renderer.setPixelRatio(renderQuality);resize();}
@@ -1211,8 +1222,7 @@
     }
 
     animatePhotoFighter(p1, p2, dt); animatePhotoFighter(p2, p1, dt);
-    Ringside.track(p1,p2,dt);Ringside.track(p2,p1,dt);
-    updatePhoto(p1,dt);updatePhoto(p2,dt);
+    moveModel(p1,p2,dt);moveModel(p2,p1,dt);
     if(phase==='playing'){if(!insideTire(p1Rig))beginCeremony('DQ',p2);else if(!insideTire(p2Rig))beginCeremony('DQ',p1);}
     const inCer = (phase === 'ceremony' || phase === 'over');
     refRoot.position.x=lerp(refRoot.position.x,inCer?0:1.17,rawDt*4);refRoot.position.z=lerp(refRoot.position.z,inCer?-.75:-2.45,rawDt*4);
@@ -1233,6 +1243,18 @@
     camera.position.set(curCamPos.x + .14*Math.sin(animClock*.55) + (Math.random()-0.5)*screenShake, curCamPos.y + (Math.random()-0.5)*screenShake, curCamPos.z - camPunch);
     camera.lookAt(curCamTarget); screenShake = Math.max(0, screenShake - rawDt * 1.5); camPunch = Math.max(0, camPunch - rawDt * 1.6);
     if (phase === 'playing' || inCer) syncHUD(false);
+    refRoot.visible=phase!=='walkin';
+    if(phase==='walkin'){
+     if(introTime<6){
+      const k=(introTime-3)/3;
+      camera.position.set(.55*Math.cos(k*Math.PI),1.25,Math.max(4.1+1.65*(1-k), (2.9-1.65*k)/camera.aspect/Math.tan(camera.fov*Math.PI/360)));
+      camera.lookAt(0,.89,0);
+     }else{
+      const k=Math.min(1,(introTime-6)/3);
+      camera.position.set(.36*(1-k),1.04+.32*k,Math.max(1.82+2.5*k*k,1.12/camera.aspect/Math.tan(camera.fov*Math.PI/360)));
+      camera.lookAt(0,.16+.77*k*k,0);
+     }
+    }
     if(useWebGL)fitArena();
     renderer.render(scene, camera);
   }
