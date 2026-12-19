@@ -1,0 +1,97 @@
+window.FightSkin=(()=>{
+ const maps=new Map(),faceBounds={guard:[101,13,164,107],viper:[84,13,152,112],volkan:[116,13,181,103],iron:[116,14,184,113],taepung:[131,4,185,74]};
+ function load(key,src){
+  const image=new Image(),map=new THREE.Texture(image),asset={image,map};maps.set(key,asset);
+  map.encoding=THREE.sRGBEncoding;map.minFilter=THREE.LinearFilter;map.generateMipmaps=false;
+  image.onload=()=>{const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);const pixels=ctx.getImageData(0,0,c.width,c.height),d=pixels.data;
+  // Extend the profile edge under the narrow rim of the cheek and chin.
+  if(faceBounds[key]){
+   const [l,t,r,b]=faceBounds[key];
+   for(let y=t;y<=b;y++){
+    let edge=r;
+    while(edge>l&&d[4*(y*c.width+edge)+3]<208)edge--;
+    if(edge===l)continue;
+    for(let x=edge+1;x<=r;x++)d.copyWithin(4*(y*c.width+x),4*(y*c.width+edge),4*(y*c.width+edge)+4);
+   }
+   ctx.putImageData(pixels,0,0);map.image=c;
+  }
+  asset.data=d;map.needsUpdate=true;window.dispatchEvent(new Event('skinready'))};image.src=src;
+ }
+ function init(paths){load('body','assets/arena/anatomy.webp');for(const [key,src] of Object.entries(paths))load(key,src)}
+ const skins=new Map(),tints={volkan:[1.09,1.04,1.02],iron:[1.02,.98,.98],taepung:[.82,.82,.83],guard:[.66,.6,.58],viper:[1.05,1.01,.99]};
+ function dress(m,id,coords,face=false,plain=false){
+  const asset=maps.get(face?id:'body'),tint=face||plain?[1,1,1]:tints[id];
+  const key=[id,face,plain].join('/');if(!skins.has(key))skins.set(key,new THREE.MeshBasicMaterial({map:asset.map,color:new THREE.Color(...tint.map(v=>v**2.2)),side:THREE.DoubleSide,toneMapped:false}));
+  m.material=skins.get(key);m.userData.skin={asset,tint};
+  const geo=m.geometry.clone(),p=geo.attributes.position,uv=[];
+  for(let i=0;i<p.count;i++){const [x,y]=coords(p.getX(i),p.getY(i),p.getZ(i),i);uv.push(x,1-y)}
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));m.geometry=geo;return m
+ }
+ function head(parent,id,side){
+  const [left,top,right,bottom]=faceBounds[id],im=maps.get(id).image;
+  const sizes={guard:[238,595],viper:[229,610],volkan:[268,583],iron:[273,605],taepung:[260,445]};
+  const [w,h]=sizes[id],verts=[],uv=[],idx=[],N=32;
+  const rows=[[0,.01,.01,.035,.53,.56],[.055,.052,.05,.032,.25,.88],[.17,.082,.074,.018,.1,.84],[.31,.099,.087,.008,.055,.93],[.51,.105,.094,.001,.045,.965],[.68,.106,.095,-.003,.04,.95],[.815,.101,.086,-.004,.07,.92],[.92,.078,.068,-.009,.18,.81],[.98,.044,.039,-.011,.32,.69],[1,.003,.003,-.011,.47,.55]];
+  rows.forEach(([t,rx,rz,x0,L,R],j)=>{for(let i=0;i<N;i++){
+    const a=i*2*Math.PI/N,c=Math.cos(a),s=Math.sin(a),nose=.017*Math.exp(-(((t-.36)/.09)**2))*Math.max(0,c)**18;
+    verts.push(x0+c*rx+nose,-.127+t*(id==='iron'?.291:.276),s*rz);
+    uv.push((left+(right-left)*(L+(R-L)*(.5+.5*c)))/w,1-(bottom-(bottom-top)*(.025+.95*t))/h);
+    if(j){const k=(j-1)*N+i,l=(j-1)*N+(i+1)%N;idx.push(k,k+N,l,l,k+N,l+N)}
+  }});
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo);parent.add(m);dress(m,id,(x,y,z,i)=>[uv[i*2],1-uv[i*2+1]],true);
+ }
+ function section(m,id,rows,plain=false){
+  return dress(m,id,(x,y,z,i)=>{
+   const f=Math.min(1,Math.max(0,(y-rows[0][0])/(rows[rows.length-1][0]-rows[0][0]))),k=f*(rows.length-1),j=Math.min(rows.length-2,Math.floor(k)),q=k-j;
+   const blend=n=>rows[j][n]*(1-q)+rows[j+1][n]*q;
+   return [(blend(1)+Math.max(-1,Math.min(1,x/blend(4)))*blend(2))/512,blend(3)/512]
+  },false,plain)
+ }
+ return {init,head,section,dress};
+})();
+window.CrowdLive=(()=>{
+ const atlas=new Image(),people=[];
+ atlas.onload=()=>{
+  const scale=atlas.width/600;
+  const cuts=[[0,0,213,198],[216,0,411,198],[413,0,600,198],[0,200,216,400],[218,200,406,400],[410,200,600,400]];
+  const arms=[[[49,112,0,0,77,108],[171,111,145,0,213,103]],[[36,103,0,0,75,97]],[],[[39,139,0,0,73,131],[180,139,149,0,216,136]],[],[[36,130,0,0,61,106]]];
+  for(let i=0;i<6;i++){
+   const [x,y,X,Y]=cuts[i],c=document.createElement('canvas');c.width=(X-x)*scale;c.height=(Y-y)*scale;
+   const g=c.getContext('2d');g.drawImage(atlas,-x*scale,-y*scale);
+   const im=g.getImageData(0,0,c.width,c.height),d=im.data;
+   for(let a=0;a<d.length;a+=4){let excess=d[a+1]-Math.max(d[a],d[a+2]);if(excess>18){d[a+3]=Math.max(0,255-(excess-18)*3.8);d[a+1]=Math.min(d[a+1],Math.max(d[a],d[a+2])+5)}}
+   g.putImageData(im,0,0);
+   const fade=g.createLinearGradient(0,c.height*.84,0,c.height);
+   fade.addColorStop(0,'white');fade.addColorStop(1,'transparent');
+   g.globalCompositeOperation='destination-in';g.fillStyle=fade;g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over';
+   const parts=arms[i].map(([ax,ay,l,t,r,b])=>{
+    const arm=document.createElement('canvas');arm.width=c.width;arm.height=c.height;const h=arm.getContext('2d');
+    h.drawImage(c,l*scale,t*scale,(r-l)*scale,b*scale,l*scale,t*scale,(r-l)*scale,b*scale);
+    g.clearRect(l*scale,0,(r-l)*scale,(b-13)*scale);
+    return {arm,x:ax*scale,y:(b-8)*scale};
+   });
+   people.push({c,parts});
+  }
+ };
+ atlas.src='assets/arena/supporters.webp';
+ function draw(canvas,t){
+  const w=innerWidth,h=innerHeight;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const g=canvas.getContext('2d');g.clearRect(0,0,w,h);if(people.length<6)return;
+  const shade=g.createLinearGradient(0,0,0,h);shade.addColorStop(0,"#05081445");shade.addColorStop(.54,"#080816ed");shade.addColorStop(1,"#060911");g.fillStyle=shade;g.fillRect(0,0,w,h);
+  for(let row=0;row<2;row++){
+   const size=h*[.41,.69][row],spacing=size*.84;
+   for(let i=-2;i<w/spacing+2;i++){
+    const j=i+20+row*7,idx=[[4,1,5,2,3,0],[3,0,4,1,5,2],[1,5,3,0,2,4]][row][(i+12)%6],{c,parts}=people[idx];
+    const phase=j*2.39+t*(5.2+(j%5)*.74),jump=Math.max(0,Math.sin(phase)),s=size/c.height;
+    const x=(i+[.38,.7,.22][row])*spacing+(t-1.5)*size*.096,y=h*[.65,1.12][row]-jump*size*.10;
+    g.save();g.translate(x,y);g.rotate(.066*Math.sin(phase*.61));g.scale(s*(j%2?1:-1),s);g.translate(-c.width/2,-c.height);
+    g.globalAlpha=1;g.drawImage(c,0,0);
+    for(let k=0;k<parts.length;k++){const a=parts[k];g.save();g.translate(a.x,a.y);g.rotate(.156*Math.sin(phase+k*2.7));g.drawImage(a.arm,-a.x,-a.y);g.restore()}
+    g.restore();
+   }
+  }
+  const grad=g.createLinearGradient(0,0,w,0);grad.addColorStop(0,'#94001945');grad.addColorStop(.45,'#120e1411');grad.addColorStop(1,'#0643bf55');g.fillStyle=grad;g.fillRect(0,0,w,h);
+ }
+ return {draw}
+})();

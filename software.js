@@ -2,24 +2,34 @@
 window.drawBout3D=(()=>{
  let layer=document.createElement('canvas'),g=layer.getContext('2d'),pixels,depth,w,h,tmp=new Float32Array(65536);
  const vp=new THREE.Matrix4(),mat=new THREE.Matrix4(),normal=new THREE.Matrix3(),colors=new Map();
+ let tex=null,uv=null;
  function triangle(a,b,c,color){
  const x=tmp[a],y=tmp[a+1],bx=tmp[b]-x,by=tmp[b+1]-y,cx=tmp[c]-x,cy=tmp[c+1]-y,D=bx*cy-by*cx;
  if(Math.abs(D)<.015)return;
  const x0=Math.max(0,Math.ceil(x+Math.min(0,bx,cx))),x1=Math.min(w-1,Math.floor(x+Math.max(0,bx,cx)));
  const y0=Math.max(0,Math.ceil(y+Math.min(0,by,cy))),y1=Math.min(h-1,Math.floor(y+Math.max(0,by,cy)));
+ const a2=a/2,b2=b/2,c2=c/2;
  const du=cy/D,dv=-by/D,z=tmp[a+2],dz=tmp[b+2]-z,ez=tmp[c+2]-z,l=tmp[a+3],dl=tmp[b+3]-l,el=tmp[c+3]-l;
  for(let j=y0;j<=y1;j++){
  let u=(x0-x)*du-(j-y)*cx/D,v=(x0-x)*dv+(j-y)*bx/D;
  for(let i=x0,k=j*w+i;i<=x1;i++,k++,u+=du,v+=dv){
  if(u<-.0001||v<-.0001||u+v>1.0001)continue;
  const d=z+dz*u+ez*v;if(d>=depth[k])continue;depth[k]=d;
- const m=l+dl*u+el*v,q=k*4;pixels[q]=color[0]*m;pixels[q+1]=color[1]*m;pixels[q+2]=color[2]*m;pixels[q+3]=255;
+ const m=l+dl*u+el*v,q=k*4;if(tex){
+  const asset=tex.asset,data=asset.data,im=asset.image;
+  const tx=(uv[a2]*(1-u-v)+uv[b2]*u+uv[c2]*v)*im.width;
+  const ty=(1-uv[a2+1]*(1-u-v)-uv[b2+1]*u-uv[c2+1]*v)*im.height;
+  const src=((ty|0)*im.width+(tx|0))*4,tint=tex.tint,L=.64+.41*m;
+  pixels[q]=data[src]*L*tint[0];pixels[q+1]=data[src+1]*L*tint[1];pixels[q+2]=data[src+2]*L*tint[2];pixels[q+3]=255;continue;
+ }
+ pixels[q]=color[0]*m;pixels[q+1]=color[1]*m;pixels[q+2]=color[2]*m;pixels[q+3]=255;
  }
  }
  }
  function render(o){
  if(!o.isMesh||!o.visible)return;
  const geo=o.geometry,P=geo.attributes.position.array,N=geo.attributes.normal.array,I=geo.index?.array;
+ tex=o.userData.skin?.asset.data?o.userData.skin:null;uv=geo.attributes.uv?.array;
  mat.multiplyMatrices(vp,o.matrixWorld);normal.getNormalMatrix(o.matrixWorld);
  const e=mat.elements,n=normal.elements,C=o.material.color,hex=o.userData.rgb??C.getHex();
  if(!colors.has(hex))colors.set(hex,[hex>>16,(hex>>8)&255,hex&255]);

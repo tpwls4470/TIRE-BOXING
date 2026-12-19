@@ -10,6 +10,7 @@
     viper:   'assets/03_선수_프로필/바이퍼_프로필.webp',
   };
 
+  FightSkin.init(PORTRAITS);
   const FIGHTER_POSES_SRC = {
     volkan: { idle: 'assets/04_선수_동작_볼칸/볼칸_01_기본가드_idle.webp', jab: 'assets/04_선수_동작_볼칸/볼칸_02_잽_jab.webp', straight: 'assets/04_선수_동작_볼칸/볼칸_03_스트레이트_straight.webp', hook: 'assets/04_선수_동작_볼칸/볼칸_04_훅_hook.webp', uppercut: 'assets/04_선수_동작_볼칸/볼칸_05_어퍼컷_uppercut.webp', body: 'assets/04_선수_동작_볼칸/볼칸_06_바디_body.webp', duck: 'assets/04_선수_동작_볼칸/볼칸_07_더킹_duck.webp', parry: 'assets/04_선수_동작_볼칸/볼칸_08_패링_parry.webp', hurt: 'assets/04_선수_동작_볼칸/볼칸_09_피격_hurt.webp', ko: 'assets/04_선수_동작_볼칸/볼칸_10_KO_ko.webp', win: 'assets/04_선수_동작_볼칸/볼칸_11_승리_win.webp' },
     taepung: { idle: 'assets/05_선수_동작_태풍/태풍_01_기본가드_idle.webp', jab: 'assets/05_선수_동작_태풍/태풍_02_잽_jab.webp', straight: 'assets/05_선수_동작_태풍/태풍_03_스트레이트_straight.webp', hook: 'assets/05_선수_동작_태풍/태풍_04_훅_hook.webp', uppercut: 'assets/05_선수_동작_태풍/태풍_05_어퍼컷_uppercut.webp', body: 'assets/05_선수_동작_태풍/태풍_06_바디_body.webp', duck: 'assets/05_선수_동작_태풍/태풍_07_더킹_duck.webp', parry: 'assets/05_선수_동작_태풍/태풍_08_패링_parry.webp', hurt: 'assets/05_선수_동작_태풍/태풍_09_피격_hurt.webp', ko: 'assets/05_선수_동작_태풍/태풍_10_KO_ko.webp', win: 'assets/05_선수_동작_태풍/태풍_11_승리_win.webp' },
@@ -448,6 +449,7 @@
     poster.width=poster.clientWidth*scale;poster.height=poster.clientHeight*scale;
     stage(poster.getContext('2d'),poster.width,poster.height,true);
   }
+  window.addEventListener('skinready',paintPoster);
   new ResizeObserver(paintPoster).observe(poster);
   getCompatImage(arenaURL).addEventListener('load',paintPoster);
   Object.values(FIGHTER_POSES_SRC).forEach(t=>getCompatImage(t.idle).addEventListener('load',paintPoster));
@@ -837,23 +839,7 @@
     if(n===1)AudioFX.crowdCheer(2.8);
     if(n===2)AudioFX.whoosh(220);
   }
-  function cheer(t){
-    const w=innerWidth,h=innerHeight;
-    if(fans.width!==w||fans.height!==h){fans.width=w;fans.height=h}
-    const g=fans.getContext('2d');g.clearRect(0,0,w,h);
-    for(let i=0;i<12;i++){
-      const x=(i+.3)*w/11.6,y=h*(1.01+.04*Math.sin(i*7)+.022*Math.sin(8*t+i)),r=Math.min(w/23,h*.077);
-      g.fillStyle=g.strokeStyle=i%2?'#0b0f19':'#11141c';g.lineCap='round';
-      g.beginPath();g.ellipse(x,y,r*.66,r*.83,0,0,7);g.fill();
-      g.beginPath();g.ellipse(x,y+r*1.65,r*1.58,r*1.37,0,0,7);g.fill();
-      for(let s of [-1,1]){
-        const a=t*(5+i%3)+i*2+s*.6,ex=x+s*r*(1.23+.31*Math.sin(a)),ey=y-r*(.41+.34*Math.cos(a));
-        const fx=ex+s*r*.66*Math.sin(a*.7),fy=ey-r*(1.25+.31*Math.sin(a));
-        g.lineWidth=r*.36;g.beginPath();g.moveTo(x+s*r*.93,y+r*.94);g.lineTo(ex,ey);g.lineTo(fx,fy);g.stroke();
-        g.beginPath();g.ellipse(fx,fy,r*.29,r*.38,s*.4,0,7);g.fill();
-      }
-    }
-  }
+  function cheer(t){CrowdLive.draw(fans,t)}
   function openBell(){
    if(phase!=='walkin')return;
    introTime=10;walkin.hidden=true;document.body.classList.remove('cinematic');phase='countdown';AudioFX.syncBGM();
