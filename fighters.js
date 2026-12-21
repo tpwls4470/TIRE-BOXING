@@ -59,16 +59,27 @@ function chain(parent,id,leg){
 function build(parent,cd,side){
  const [skin,hair,cut,broad]=profiles[cd.id],band=side===1?0xdb283b:0x2672dc,black=0x171920;
  const root=group(parent);root.scale.setScalar(cd.scale);root.rotation.y=side===1?0:Math.PI;
- const pelvis=group(root),body=group(pelvis),head=group(body,.078,.724);
+ const pelvis=group(root),body=group(pelvis),head=group(body,.079,.701);
  const tex=(m,rows,plain=false)=>FightSkin.section(m,cd.id,rows,plain);
- const torso=loft(body,skin,[[-.035,.108,.14],[.055,.113,.14],[.13,.115,.133],[.205,.12,.14],[.275,.126,.153],[.342,.139,.175],[.403,.157,.195,.008],[.456,.148,.205],[.496,.123,.2],[.525,.107,.17],[.55,.094,.132],[.568,.083,.108,.008],[.586,.074,.09,.018],[.606,.065,.073,.027],[.632,.06,.065,.036],[.675,.054,.058,.051]].map(([y,a,b,x])=>[y,a,b*broad,x]),24);
- tex(torso,[[-.035,390,16,204,.12],[.307,394,17,151,.141],[.675,380,10,73,.10]]);
+ const torso=loft(body,skin,[[-.035,.108,.14],[.055,.113,.14],[.13,.115,.133],[.205,.12,.14],[.275,.126,.153],[.342,.139,.175],[.403,.157,.195,.008],[.456,.148,.205],[.496,.123,.2],[.525,.107,.17],[.55,.083,.109,.012],[.57,.067,.073,.034],[.59,.052,.059,.053],[.611,.048,.052,.071],[.633,.045,.049,.083],[.654,.039,.044,.09],[.667,.026,.033,.095],[.672,.013,.018,.098]].map(([y,a,b,x])=>[y,a,b*broad,x]),24);
+ tex(torso,[[-.035,390,16,204,.12],[.307,394,17,151,.141],[.672,380,9,77,.10]]);
  const color=[];
  for(let i=0;i<torso.geometry.attributes.position.count;i++){
-   const y=torso.geometry.attributes.position.getY(i),k=1-.36*ease((y-.558)/.098);color.push(k,k,k);
+   const y=torso.geometry.attributes.position.getY(i),k=1-.17*ease((y-.558)/.12);color.push(k,k,k);
  }
  torso.geometry.setAttribute("color",new THREE.Float32BufferAttribute(color,3));
  torso.material=torso.material.clone();torso.material.vertexColors=true;
+ // Deform the upper neck with the head while the shoulders stay planted.
+ const neckBase=torso.geometry.attributes.position.array.slice(), neckPos=torso.geometry.attributes.position;
+ const bridge=()=>{
+   const p=V(),q=V();
+   for(let i=0;i<neckPos.count;i++){
+     p.fromArray(neckBase,i*3);if(p.y<.55)continue;
+     q.copy(p).sub(head.position).applyQuaternion(head.quaternion).add(head.position);
+     p.lerp(q,ease((p.y-.55)/.11));neckPos.setXYZ(i,p.x,p.y,p.z);
+   }
+   neckPos.needsUpdate=true;torso.geometry.computeVertexNormals();
+ };
  FightSkin.head(head,cd.id,side);
  loft(pelvis,black,[[-.128,.115,.16],[-.055,.14,.18],[.046,.14,.167],[.06,.14,.167]]);
  loft(pelvis,band,[[.018,.144,.175],[.064,.144,.175]]);
@@ -96,7 +107,7 @@ function build(parent,cd,side){
  oval(hand,black,.03,-.033,-s*.049,.051,.04,.038);oval(hand,band,.063,.045,0,.025,.014,.061);
  limbs.push({legSurface,armSurface,s,arm,fore,hand,thigh,shin,foot});
  }
- return {root,pelvis,body,head,limbs,cd,side,broad};
+ return {root,pelvis,body,head,limbs,cd,side,broad,bridge};
 }
 function link(node,a,b){node.position.copy(a);node.quaternion.setFromUnitVectors(Y,b.clone().sub(a).normalize())}
 function joint(a,b,u,v,pole){
@@ -117,8 +128,8 @@ function pose(m,f,op,t,intro){
  body.rotation.order='ZXY';body.rotation.z=-.148-.18*amt+.11*wind+.21*hurt-.36*duck+.78*ko;
  body.rotation.x=shift+(roll?-.18:0);body.rotation.y=(walk?-lead*.19*Math.sin(pace):0)+.12*lead+(strike==='jab'?lead:-lead)*amt*.44;
  const target=(op.stats.scale*(1.62-(op.rig.currentPose==='duck'?.25:0)))/cd.scale;
- head.rotation.z=clamp(Math.atan2(target-height-.724,.76)-body.rotation.z+.04,-.34,.34);
- head.rotation.y=-body.rotation.y-pelvis.rotation.y-side*.085;head.rotation.x=-body.rotation.x*.6;
+ head.rotation.z=clamp(Math.atan2(target-height-.701,.76)-body.rotation.z+.04,-.34,.34);
+ head.rotation.y=-body.rotation.y-pelvis.rotation.y-side*.085;head.rotation.x=-body.rotation.x*.6;m.bridge();
  root.updateMatrixWorld(true);
  for(const l of m.limbs){
  const {s,thigh,shin,foot,arm,fore,hand}=l,front=s===lead;

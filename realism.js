@@ -8,10 +8,13 @@ window.FightSkin=(()=>{
   if(faceBounds[key]){
    const [l,t,r,b]=faceBounds[key];
    for(let y=t;y<=b;y++){
-    let edge=r;
-    while(edge>l&&d[4*(y*c.width+edge)+3]<208)edge--;
-    if(edge===l)continue;
-    for(let x=edge+1;x<=r;x++)d.copyWithin(4*(y*c.width+x),4*(y*c.width+edge),4*(y*c.width+edge)+4);
+    const opaque=[];
+    for(let x=l;x<=r;x++)if(d[4*(y*c.width+x)+3]>208)opaque.push(x);
+    if(!opaque.length)continue;
+    for(let x=l;x<=r;x++)if(d[4*(y*c.width+x)+3]<208){
+      const nearest=opaque.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);
+      d.copyWithin(4*(y*c.width+x),4*(y*c.width+nearest),4*(y*c.width+nearest)+4);
+    }
    }
    ctx.putImageData(pixels,0,0);map.image=c;
   }
@@ -32,7 +35,7 @@ window.FightSkin=(()=>{
   const sizes={guard:[384,512],viper:[229,610],volkan:[268,583],iron:[273,605],taepung:[260,445]};
   const [w,h]=sizes[id],verts=[],uv=[],idx=[],N=32;
   const rows=[
-  [0,.009,.013,.058,.56,.65],[.025,.037,.043,.044,.4,.78],
+  [0,.023,.031,.037,.48,.59],[.025,.04,.047,.035,.35,.75],
   [.09,.055,.059,.031,.29,.85],[.18,.069,.071,.014,.17,.86],
   [.245,.082,.077,.004,.085,.91],[.302,.09,.08,.001,.048,.935],
   [.35,.092,.081,.0,.036,.964],[.4,.095,.083,-.003,.035,.968],

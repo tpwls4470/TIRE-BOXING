@@ -246,22 +246,36 @@
       o2.connect(g2).connect(this.ctx.destination); o2.start(t + 0.03); o2.stop(t + 0.14);
     }
   };
-  // REAL Studio-Quality Korean UFC Ring Announcer Clips (base64 inlined MP3!)
+  // Referee calls: short, composed, official decisions.
   const ANNOUNCER_CLIPS = {
     countdown: new Audio('assets/audio/announcer-1.mp3'),
     intro:     new Audio('assets/audio/announcer-2.mp3'),
     red:       new Audio('assets/audio/announcer-3.mp3'),
     blue:      new Audio('assets/audio/announcer-4.mp3'),
   };
-  Object.values(ANNOUNCER_CLIPS).forEach(a => { a.preload = 'auto'; a.volume = 1.0; });
+  Object.values(ANNOUNCER_CLIPS).forEach(a => { a.preload = 'auto'; a.volume = .8; a.playbackRate=1.12; });
+  const speech=window.speechSynthesis;
+  let refereeVoices=speech?.getVoices()||[];
+  speech?.addEventListener('voiceschanged',()=>refereeVoices=speech.getVoices());
   function stopAnnouncer() {
+    speech?.cancel();
     Object.values(ANNOUNCER_CLIPS).forEach(a => { try { a.pause(); a.currentTime = 0; } catch (e) {} });
   }
   function playAnnouncer(key) {
     if (AudioFX.muted) return;
     stopAnnouncer();
-    const a = ANNOUNCER_CLIPS[key];
-    if (a) { a.currentTime = 0; a.volume = 1.0; a.play().catch(() => {}); }
+    const ko=refereeVoices.filter(v=>/^ko/i.test(v.lang));
+    const en=refereeVoices.filter(v=>/^en/i.test(v.lang));
+    const pick=voices=>voices.find(v=>/male|남성|InJoon|현우|David|Daniel|Guy/i.test(v.name)&&!/female/i.test(v.name))||voices[0];
+    const voice=pick(ko)||pick(en);
+    const korean=voice&&/^ko/i.test(voice.lang);
+    const calls=korean?{countdown:'경기 시작!',intro:'경기 종료. 심판 판정입니다.',red:'레드 코너, 승리.',blue:'블루 코너, 승리.',draw:'판정 결과, 무승부입니다.'}:{countdown:'Fight!',intro:'Time. Official decision.',red:'Red corner wins.',blue:'Blue corner wins.',draw:'The decision is a draw.'};
+    if(voice && typeof SpeechSynthesisUtterance==='function'){
+      const u=new SpeechSynthesisUtterance(calls[key]);u.voice=voice;u.lang=voice.lang;
+      u.rate=1.03;u.pitch=.89;u.volume=.93;u.onerror=e=>{if(e.error==="canceled"||e.error==="interrupted"||AudioFX.muted)return;const a=ANNOUNCER_CLIPS[key];if(a&&key!=="countdown"){a.volume=.7;a.playbackRate=1.16;a.play().catch(()=>{});}};speech.speak(u);
+    }else{
+      const a=ANNOUNCER_CLIPS[key];if(a&&key!=='countdown'){a.currentTime=0;a.volume=.72;a.playbackRate=1.16;a.play().catch(()=>{});}
+    }
   }
 
   // ==================== MOVES ====================
@@ -347,20 +361,45 @@
     const aspect=camera.aspect/(16/9),rx=Math.min(1,aspect)*.96,ry=Math.min(1,1/aspect)*.96;
     backdrop.repeat.set(rx,ry);backdrop.offset.set((1-rx)/2+.008*Math.sin(animClock*.52),(1-ry)/2);
   }
-  // Central Tire (compact authentic 1v1 spacing!)
-  const tire = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.105, 14, 48), new THREE.MeshLambertMaterial({ map: makeTireTex(), color: 0x252525 }));
-  tire.rotation.x = Math.PI / 2; tire.position.set(0, 0.115, 0.05); scene.add(tire);
-  const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(.082,.019,.047),new THREE.MeshBasicMaterial({color:0x191a1d,toneMapped:false}),36);
-  const treadObj=new THREE.Object3D();for(let i=0;i<36;i++){const a=i*Math.PI*2/36;treadObj.position.set(Math.cos(a)*.39,.208,.05+Math.sin(a)*.39);treadObj.rotation.set(0,-a,0);treadObj.updateMatrix();tread.setMatrixAt(i,treadObj.matrix);}scene.add(tread);
-
-  const rubber=new THREE.Group();scene.add(rubber);
-  const lugGeo=new THREE.BoxGeometry(.033,.105,.024),lugMat=new THREE.MeshBasicMaterial({color:0x15171c,toneMapped:false});
-  for(let i=0;i<72;i++){const a=i*Math.PI/36,m=new THREE.Mesh(lugGeo,lugMat);m.position.set(Math.cos(a)*.49,.114,.05+Math.sin(a)*.49);m.rotation.y=-a;m.rotation.x=i%2?.15:-.15;rubber.add(m)}
-  const redArc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 5, 16, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-  redArc.rotation.x = Math.PI/2; redArc.rotation.z = Math.PI*0.55; redArc.position.set(0, 0.225, 0.05); scene.add(redArc);
-  const blueArc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 5, 16, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
-  blueArc.rotation.x = Math.PI/2; blueArc.rotation.z = -Math.PI*0.45; blueArc.position.set(0, 0.225, 0.05); scene.add(blueArc);
-
+  // Closed cross-section of a real unmounted tire. The bead opening remains hollow.
+  const tire = new THREE.Group(),rubber=new THREE.Group(),redArc=new THREE.Group(),blueArc=new THREE.Group();
+  tire.position.z=.05;scene.add(tire,rubber,redArc,blueArc);
+  function tireMesh(parent,geo,color){
+    const mat=new THREE.MeshStandardMaterial({color,roughness:.86,metalness:0,side:THREE.DoubleSide});
+    const m=new THREE.Mesh(geo,mat);m.userData.rgb=color;parent.add(m);return m;
+  }
+  const cross=[[.292,.035],[.297,.019],[.315,.009],[.351,.009],[.404,.014],[.445,.027],[.476,.049],[.487,.075],[.489,.169],[.477,.196],[.453,.214],[.418,.225],[.363,.228],[.326,.219],[.300,.201],[.287,.185],[.281,.163],[.285,.145],[.301,.147],[.313,.168],[.325,.184],[.350,.186],[.399,.177],[.425,.16],[.438,.137],[.437,.088],[.418,.059],[.381,.047],[.337,.053],[.315,.077],[.302,.067],[.292,.035]];
+  tireMesh(tire,new THREE.LatheGeometry(cross.map(p=>new THREE.Vector2(...p)),96),0x34363a);
+  // Parallel sidewall embossing. Keep these low, rubber-colored, and concentric.
+  for(const [r,y,thick,col] of [[.302,.205,.004,0x55575b],[.323,.222,.004,0x25262a],[.352,.228,.0026,0x515358],[.411,.224,.0026,0x24262a],[.457,.211,.0027,0x515257],[.48,.189,.004,0x25272a],[.487,.087,.003,0x292b2e]]){
+    const m=tireMesh(tire,new THREE.TorusGeometry(r,thick,6,88),col);m.rotation.x=Math.PI/2;m.position.y=y;
+  }
+  // Angled tread blocks follow the rounded shoulder and road-contact surface.
+  for(let row=0;row<3;row++){
+    const n=58,r=[.485,.494,.485][row],y=[.064,.122,.179][row],geo=new THREE.BoxGeometry(.036,.047,.017);
+    for(let i=0;i<n;i++){
+      const a=(i+(row%2)*.5)*Math.PI*2/n,m=tireMesh(tire,geo,row===1?0x292b30:0x303237);
+      m.position.set(r*Math.sin(a),y,r*Math.cos(a));m.rotation.y=a;m.rotateZ((row===1?1:-1)*.31);
+    }
+  }
+  // Corner identification is painted onto the sidewall, leaving the bead unobstructed.
+  for(const [side,col] of [[-1,0xa92734],[1,0x245fae]]){
+    const m=tireMesh(tire,new THREE.TorusGeometry(.379,.0038,5,36,Math.PI*.7),col);
+    m.rotation.x=Math.PI/2;m.rotation.z=side===-1?Math.PI*.65:-Math.PI*.35;m.position.y=.229;
+  }
+  // Render the same genuine hollow tire in the start control, with a recessed red center.
+  function drawFightButton(){
+    const c=document.createElement('canvas');c.width=420;c.height=340;
+    const camera=new THREE.OrthographicCamera(-.58,.58,.47,-.47,.01,20);
+    camera.position.set(0,1.85,2.1);camera.lookAt(0,.105,.05);
+    const inset=tireMesh(tire,new THREE.CylinderGeometry(.272,.279,.036,64),0xd0162e);
+    inset.position.y=.169;
+    const edge=tireMesh(tire,new THREE.TorusGeometry(.259,.005,6,64),0xff6370);edge.rotation.x=Math.PI/2;edge.position.y=.189;
+    drawBout3D(c.getContext('2d'),camera,[tire],1.5);tire.remove(inset,edge);
+    inset.geometry.dispose();inset.material.dispose();edge.geometry.dispose();edge.material.dispose();
+    document.getElementById('btn-start').style.setProperty('background-image','url('+c.toDataURL('image/png')+')','important');
+  }
+  drawFightButton();
   const shadowGeo = new THREE.CircleGeometry(0.58, 18);
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const sh=shadowCanvas.getContext('2d');const sg=sh.createRadialGradient(32,32,1,32,32,31);sg.addColorStop(0,'rgba(0,0,0,.40)');sg.addColorStop(.4,'rgba(0,0,0,.26)');sg.addColorStop(1,'rgba(0,0,0,0)');sh.fillStyle=sg;sh.fillRect(0,0,64,64);
   const shadowMat = new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,opacity:.86,depthWrite:false,toneMapped:false});
@@ -460,10 +499,10 @@
     Ringside.shade(g,0,.04*H,R*1.55,R*.57);
     const ring=document.createElement('canvas');ring.width=Math.ceil(2.4*R);ring.height=Math.ceil(1.5*R);
     const lens=new THREE.OrthographicCamera(-.6,.6,.375,-.375,.001,30);
-    lens.position.set(0,1.65,4);lens.lookAt(0,.17,.05);
+    lens.position.set(0,2.1,4);lens.lookAt(0,.17,.05);
     drawBout3D(ring.getContext('2d'),lens,[tire,redArc,blueArc,rubber],1.5);
     const rim=front=>{
-      g.save();g.beginPath();g.rect(-R*1.25,Math.floor(-.026*R+h*.776)-h*.776,R*2.5,(front?1:-1)*R);g.clip();
+      g.save();g.beginPath();g.rect(-R*1.25,R*.13,R*2.5,(front?1:-1)*R);g.clip();
       g.drawImage(ring,-1.2*R,-.75*R,2.4*R,1.5*R);g.restore()
     };
     g.drawImage(ring,-1.2*R,-.75*R,2.4*R,1.5*R);
@@ -471,7 +510,7 @@
       const {id,scale:k}=rig.charData,img=getCompatImage(fightPhotos[id]);
       if(!img.naturalWidth)continue;
       const [ax,ay]={volkan:[.754,.968],taepung:[.79,.974],iron:[.744,.974],viper:[.69,.955],guard:[.604,.91]}[id];
-      const height=H*k*(id==="guard"?1.075:1),width=height*img.width/img.height,x=-H*.117-width*ax,y=-height*ay;
+      const height=H*k*(id==="guard"?1.075:1),width=height*img.width/img.height,x=-H*.117-width*ax,y=-height*ay+H*.032;
       g.save();g.scale(rig.facing,1);
       Ringside.shade(g,x+(id==="guard"?.32:.128)*width,y+(id==="guard"?.96:.99)*height,H*.143,H*.026);
       Ringside.shade(g,-H*.095,0,H*.099,H*.025);
@@ -875,7 +914,7 @@
    introTime=10;walkin.hidden=true;document.body.classList.remove('cinematic');phase='countdown';AudioFX.syncBGM();
    curCamPos.copy(camModes[camIndex].pos);curCamTarget.copy(camModes[camIndex].target);
    el.overlayCountdown.classList.remove('hidden');el.countdownNum.textContent='FIGHT!';el.countdownNum.style.color='white';
-   AudioFX.bell(1);AudioFX.crowdCheer(1.6);
+   playAnnouncer('countdown');AudioFX.bell(1);AudioFX.crowdCheer(1.6);
    setTimeout(()=>{if(phase==='countdown'){el.overlayCountdown.classList.add('hidden');el.btnPause.classList.remove('hidden');phase='playing';}},850);
   }
   document.getElementById('skip-in').onclick=openBell;
@@ -888,13 +927,13 @@
     winnerRef = { winner, isDraw, reason };
     setTimeout(() => {
       p1.ko = false; p2.ko = false; p1.attack = null; p2.attack = null;
-      el.mcBanner.classList.remove('hidden'); el.mcSubtitle.textContent = '심판 공식 발표'; el.mcText.textContent = '신사 숙녀 여러분, 오늘의 승리자는...!'; el.mcText.style.color = '#ffffff';
-      playAnnouncer('intro'); setTimeout(() => AudioFX.drumroll(2.2), 1800); crowdExcite = 0.65;
-      setTimeout(() => { el.mcSubtitle.textContent = 'DRUM ROLL...'; el.mcText.textContent = '두구두구두구...!!'; el.mcText.style.color = '#fde047'; }, 950);
+      el.mcBanner.classList.remove('hidden'); el.mcSubtitle.textContent = '심판 공식 발표'; el.mcText.textContent = '경기 종료. 심판 판정입니다.'; el.mcText.style.color = '#ffffff';
+      playAnnouncer('intro'); crowdExcite = 0.65;
+      setTimeout(() => { el.mcSubtitle.textContent = 'OFFICIAL DECISION'; el.mcText.textContent = '판정 결과 집계 중'; el.mcText.style.color = '#fde047'; }, 950);
       setTimeout(() => {
         raiseHand = true; el.mcSubtitle.textContent = isDraw ? 'OFFICIAL DRAW' : 'AND NEW CHAMPION!'; el.mcText.textContent = isDraw ? '무승부입니다!' : `새로운 챔피언, ${winner.name}!`;
         el.mcText.style.color = isDraw ? '#cbd5e1' : (winner.id === 'p1' ? '#f87171' : '#60a5fa');
-        if (!isDraw) playAnnouncer(winner.id === 'p1' ? 'red' : 'blue'); AudioFX.crowdCheer(2.4); crowdExcite = 1.0;
+        playAnnouncer(isDraw?'draw':winner.id === 'p1' ? 'red' : 'blue'); AudioFX.crowdCheer(2.4); crowdExcite = 1.0;
         if (winner) { winner.celebrate = true; refBeam.material.opacity = 0.16; refBeam.position.x = winner.id === 'p1' ? -0.60 : 0.60; spawnConfetti(); }
         setTimeout(() => {
           phase = 'over';

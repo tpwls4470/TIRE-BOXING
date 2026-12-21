@@ -81,3 +81,14 @@ body>footer .ctrl-btn{height:42px!important}
 @keyframes roar{from{transform:scale(1.08) translateX(-3%)}to{transform:scale(1) translateX(3%)}}
 #shotname{position:absolute;left:5%;bottom:10%;font-weight:900;font-size:clamp(21px,3vw,52px);letter-spacing:-.035em;color:#fff;border-left:6px solid #edb85e;padding:6px 20px;text-shadow:0 2px 12px black;background:linear-gradient(90deg,#090a10bb,transparent)}
 #skip-in{position:absolute;right:4%;top:8%;background:#080a10bf;border:1px solid #ffffff66;color:white;padding:9px 15px;border-radius:4px}
+/* Same rendered tire as the arena; tread, sidewall and recessed center are in perspective. */
+.tire-fight-button{
+  width:154px;height:118px;flex:0 0 154px;background-size:100% 100%!important;
+  background-repeat:no-repeat!important;background-position:center!important;
+  filter:drop-shadow(0 9px 8px #000a);
+}
+.tire-fight-button::before,.tire-fight-button::after{display:none}
+.tire-fight-button span{font-size:25px;transform:translateY(-4px);text-shadow:0 2px 3px #49040a;}
+.tire-fight-button:hover{filter:drop-shadow(0 10px 10px #d81b3540) brightness(1.12)}
+.tire-fight-button:focus-visible{outline:2px solid #ffdf9e;outline-offset:3px;border-radius:50%}
+@media(max-width:540px){.tire-fight-button{width:128px;height:99px;flex-basis:128px}}
