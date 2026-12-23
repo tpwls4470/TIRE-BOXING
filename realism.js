@@ -59,7 +59,25 @@ window.FightSkin=(()=>{
    return [(blend(1)+Math.max(-1,Math.min(1,x/blend(4)))*blend(2))/512,blend(3)/512]
   },false,plain)
  }
- return {init,head,section,dress};
+ function sculptColor(id,x,y,z,w){
+  const body=maps.get('body'),face=maps.get(id);
+  if(!body?.data||!face?.data)return null;
+  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+  function pixel(asset,u,v){const im=asset.image,ix=clamp(Math.round(u*im.width),0,im.width-1),iy=clamp(Math.round(v*im.height),0,im.height-1),k=4*(iy*im.width+ix);return Array.from(asset.data.subarray(k,k+3));}
+  // Project anterior skin onto the sculpt; the lateral/back region uses a separate side reference.
+  const yy=clamp(209-y*230,83,208),width=24+Math.sin(clamp(y/.52,0,1)*Math.PI)*18;
+  const frontal=pixel(body,(154+clamp(z/.19,-.93,.93)*width)/512,yy/512);
+  const lateral=pixel(body,(376+clamp(x/.15,-.85,.85)*12)/512,yy/512);
+  let f=smooth((x+.07)/.18),c=lateral.map((v,i)=>(v+(frontal[i]-v)*f)*tints[id][i]);
+  if(w.arm){const t=clamp((.46-y)/.63,0,1),a=pixel(body,(373+clamp(x/.12,-.9,.9)*9)/512,(107+t*109)/512);c=c.map((v,i)=>v+(a[i]*tints[id][i]-v)*w.arm);}
+  if(y>.568){
+   const [l,t,r,b]=faceBounds[id],h=clamp((y-.565)/.315,0,1),front=clamp((x-.075)/.095,-1,1),u=.5+.43*front;
+   const k=smooth((y-.579)/.063),src=pixel(face,(l+(r-l)*u)/face.image.width,(b-(b-t)*h)/face.image.height);
+   c=c.map((v,i)=>v+(src[i]-v)*k);
+  }
+  return c;
+ }
+ return {init,head,section,dress,sculptColor};
 })();
 window.CrowdLive=(()=>{
  const atlas=new Image(),people=[];

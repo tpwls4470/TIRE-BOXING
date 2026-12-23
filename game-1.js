@@ -431,7 +431,7 @@
       root,anchor,plane,sprite,mat:photoMat,punchArc:cue(),shieldRing:cue(),parryArc:cue(),facing,baseX:xPos,currentPose:'idle',visualPose:'idle',charData:ROSTER[0],stance:'right',
       setPose(pose){this.currentPose=pose;},
       applyCharacter(cd,stance){if(!cd)return;this.charData=cd;this.stance=stance||cd.stance;
-        if(this.model?.cd!==cd){if(this.model)scene.remove(this.model.root);this.model=TitleBout.build(scene,cd,facing);}
+        if(this.model?.cd!==cd){if(this.model){this.model.fused.dispose();scene.remove(this.model.root);}this.model=TitleBout.build(scene,cd,facing);}
       },
       _hv:new THREE.Vector3(),_cv:new THREE.Vector3(),_bv:new THREE.Vector3(),_fv:new THREE.Vector3(),
       getHeadWorld(){return this.model.head.getWorldPosition(this._hv);},
@@ -896,8 +896,8 @@
     el.overlayStart.classList.add('hidden'); el.overlayPause.classList.add('hidden'); el.overlayResult.classList.add('hidden');
     el.mcBanner.classList.add('hidden'); el.btnPause.classList.add('hidden'); el.overlayCountdown.classList.remove('hidden');
     phase='walkin';syncHUD(true);AudioFX.stopBGM();el.overlayCountdown.classList.add('hidden');
-    introTime=0;lastShot=-1;walkin.hidden=false;document.body.classList.add('cinematic');
-    shot(0);AudioFX.crowdCheer(3.6);
+    introTime=6;lastShot=-1;walkin.hidden=false;document.body.classList.add('cinematic');
+    shot(2);AudioFX.crowdCheer(2.8);
   }
   const walkin=document.getElementById('walkin'),stands=document.getElementById('stands'),shotName=document.getElementById('shotname'),fans=document.getElementById('fans');
   let introTime=10,lastShot=-1;
@@ -1248,7 +1248,7 @@
     if(phase==='walkin'){
       introTime+=elapsed;
       if(introTime>=9)openBell();
-      else{shot(Math.floor(introTime/3));if(introTime<3){cheer(introTime);return}}
+      else shot(2);
     }
     if(phase==='playing'&&rawDt>0){frameSum+=elapsed;frameCount++;qualitySample+=elapsed;
       if(qualitySample>2.5){const avg=frameSum/frameCount;if(avg>.024&&renderQuality>.72){renderQuality=Math.max(.7,renderQuality-.12);renderer.setPixelRatio(renderQuality);resize();}
@@ -1300,15 +1300,9 @@
     if (phase === 'playing' || inCer) syncHUD(false);
     refRoot.visible=phase!=='walkin';
     if(phase==='walkin'){
-     if(introTime<6){
-      const k=(introTime-3)/3;
-      camera.position.set(.55*Math.cos(k*Math.PI),1.25,Math.max(4.1+1.65*(1-k), (2.9-1.65*k)/camera.aspect/Math.tan(camera.fov*Math.PI/360)));
-      camera.lookAt(0,.89,0);
-     }else{
-      const k=Math.min(1,(introTime-6)/3);
-      camera.position.set(.36*(1-k),1.04+.32*k,Math.max(1.82+2.5*k*k,1.12/camera.aspect/Math.tan(camera.fov*Math.PI/360)));
-      camera.lookAt(0,.16+.77*k*k,0);
-     }
+     const k=Math.min(1,(introTime-6)/3);
+     camera.position.set(.36*(1-k),1.04+.32*k,Math.max(1.82+3.05*k*k,1.12/camera.aspect/Math.tan(camera.fov*Math.PI/360)));
+     camera.lookAt(0,.16+.84*k*k,0);
     }
     if(useWebGL)fitArena();
     renderer.render(scene, camera);

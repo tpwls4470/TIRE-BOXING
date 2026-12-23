@@ -2,7 +2,7 @@
 window.drawBout3D=(()=>{
  let layer=document.createElement('canvas'),g=layer.getContext('2d'),pixels,depth,w,h,tmp=new Float32Array(65536);
  const vp=new THREE.Matrix4(),mat=new THREE.Matrix4(),normal=new THREE.Matrix3(),colors=new Map();
- let tex=null,uv=null;
+ let tex=null,uv=null,srgb=null;
  function triangle(a,b,c,color){
  const x=tmp[a],y=tmp[a+1],bx=tmp[b]-x,by=tmp[b+1]-y,cx=tmp[c]-x,cy=tmp[c+1]-y,D=bx*cy-by*cx;
  if(Math.abs(D)<.015)return;
@@ -22,14 +22,15 @@ window.drawBout3D=(()=>{
   const src=((ty|0)*im.width+(tx|0))*4,tint=tex.tint,L=.64+.41*m;
   pixels[q]=data[src]*L*tint[0];pixels[q+1]=data[src+1]*L*tint[1];pixels[q+2]=data[src+2]*L*tint[2];pixels[q+3]=255;continue;
  }
- pixels[q]=color[0]*m;pixels[q+1]=color[1]*m;pixels[q+2]=color[2]*m;pixels[q+3]=255;
+ if(srgb){const A=a/4*3,B=b/4*3,C=c/4*3;for(let k=0;k<3;k++)pixels[q+k]=255*(srgb[A+k]*(1-u-v)+srgb[B+k]*u+srgb[C+k]*v)*m;}
+ else{pixels[q]=color[0]*m;pixels[q+1]=color[1]*m;pixels[q+2]=color[2]*m;}pixels[q+3]=255;
  }
  }
  }
  function render(o){
  if(!o.isMesh||!o.visible)return;
  const geo=o.geometry,P=geo.attributes.position.array,N=geo.attributes.normal.array,I=geo.index?.array;
- tex=o.userData.skin?.asset.data?o.userData.skin:null;uv=geo.attributes.uv?.array;
+ tex=o.userData.skin?.asset.data?o.userData.skin:null;uv=geo.attributes.uv?.array;srgb=geo.attributes.srgb?.array;
  mat.multiplyMatrices(vp,o.matrixWorld);normal.getNormalMatrix(o.matrixWorld);
  const e=mat.elements,n=normal.elements,C=o.material.color,hex=o.userData.rgb??C.getHex();
  if(!colors.has(hex))colors.set(hex,[hex>>16,(hex>>8)&255,hex&255]);
@@ -40,7 +41,7 @@ window.drawBout3D=(()=>{
  const a=N[i],b=N[i+1],c=N[i+2],X=n[0]*a+n[3]*b+n[6]*c,Y=n[1]*a+n[4]*b+n[7]*c,Z=n[2]*a+n[5]*b+n[8]*c;
  const inv=1/(Math.sqrt(X*X+Y*Y+Z*Z)||1);
  tmp[j+3]=.52+.59*Math.max(0,(-X*.35+Y*.74+Z*.57)*inv)+.18*Math.max(0,(X*.8+Y*.6)*inv);
- if(geo.attributes.color)tmp[j+3]*=geo.attributes.color.array[i];
+ if(geo.attributes.color&&!srgb)tmp[j+3]*=geo.attributes.color.array[i];
  }
  if(I)for(let i=0;i<I.length;i+=3)triangle(I[i]*4,I[i+1]*4,I[i+2]*4,color);
  else for(let i=0;i<P.length/3;i+=3)triangle(i*4,i*4+4,i*4+8,color);
